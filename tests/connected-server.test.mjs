@@ -137,6 +137,28 @@ test('project writes enforce origin, Bearer and field allowlist independently fr
   });
 });
 
+test('project creation shows a duplicate-key error only for a confirmed duplicate', async () => {
+  const createProject = () => backendRoute(request('projects/create', {
+    method: 'POST', headers: { origin, cookie: 'jira_access=access' },
+    body: JSON.stringify({ projectName: 'New project', projectKey: 'NEW' }),
+  }), ['projects', 'create']);
+  const duplicate = 'Mã dự án đã tồn tại. Vui lòng dùng mã khác.';
+  const generic = 'Không thể lưu dự án do xung đột dữ liệu. Vui lòng liên hệ quản trị viên.';
+  for (const [reply, expected] of [
+    [json({ code: 'PROJECT_KEY_EXISTS' }, 409), duplicate],
+    [json({ message: 'Khóa dự án đã tồn tại!' }, 409), duplicate],
+    [json({ message: 'Chưa có vai trò PROJECT_MANAGER' }, 409), 'Hệ thống thiếu vai trò PROJECT_MANAGER. Vui lòng liên hệ quản trị viên.'],
+    [json({ message: 'Dữ liệu bị trùng hoặc đang được sử dụng' }, 409), generic],
+    [new Response('unexpected error body', { status: 409 }), generic],
+  ]) {
+    await withBackend(async () => reply, async () => {
+      const response = await createProject();
+      assert.equal(response.status, 409);
+      assert.deepEqual(await response.json(), { message: expected });
+    });
+  }
+});
+
 test('project patch cannot change key/lead; successful delete accepts 200 empty and 204', async () => {
   await withBackend(async (_url, init) => {
     assert.deepEqual(JSON.parse(init.body), { projectName: 'Renamed', description: null });

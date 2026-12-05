@@ -102,7 +102,7 @@ export function useIssueWrite(projectId: number) {
         && (domain === 'projects' || domain === 'notifications' || q.queryKey[3] === projectId),
     })));
   };
-  async function run<T>(path: string, init: RequestInit, message: string, complete?: (data: T) => void, canDispatch: () => boolean = () => true): Promise<T> {
+  async function run<T>(path: string, init: RequestInit, message: string, complete?: (data: T) => void, canDispatch: () => boolean = () => true, onSaved?: (data: T) => void): Promise<T> {
     if (locked.current || !actor) throw new ConnectedError(409,'Một thao tác đang được xử lý.');
     locked.current = true; setBusy(true); setError('');
     const current = capture();
@@ -117,6 +117,7 @@ export function useIssueWrite(projectId: number) {
         client.setQueryData<IssueDto>(['connected','issue',actor,projectId,saved.issueId],(cached) =>
           cached && cached.version !== null && saved.version !== null && cached.version > saved.version ? cached : saved);
       }
+      onSaved?.(result);
       await refresh();
       // Có thể người khác đã ghi C sau response B và GET đã đọc C; completion phải dùng snapshot mới nhất đã xác nhận.
       const completed = await completeConnectedMutation(actor,current,() => {

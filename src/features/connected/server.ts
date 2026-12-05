@@ -264,7 +264,17 @@ export async function backendRoute(request: Request, path: string[]) {
       if (upstream.status === 403) message = 'Bạn không có quyền thực hiện.';
       if (upstream.status === 404) message = 'Không tìm thấy dữ liệu.';
       if (upstream.status === 409) message = 'Dữ liệu đã thay đổi hoặc bị trùng. Vui lòng kiểm tra lại.';
-      if (upstream.status === 409 && route === 'projects/create') message = 'Mã dự án đã tồn tại. Vui lòng dùng mã khác.';
+      if (upstream.status === 409 && route === 'projects/create') {
+        const conflict = await upstream.json().catch(() => null);
+        if (conflict?.code === 'PROJECT_KEY_EXISTS'
+            || (conflict?.code === undefined && conflict?.message === 'Khóa dự án đã tồn tại!')) {
+          message = 'Mã dự án đã tồn tại. Vui lòng dùng mã khác.';
+        } else if (conflict?.message === 'Chưa có vai trò PROJECT_MANAGER') {
+          message = 'Hệ thống thiếu vai trò PROJECT_MANAGER. Vui lòng liên hệ quản trị viên.';
+        } else {
+          message = 'Không thể lưu dự án do xung đột dữ liệu. Vui lòng liên hệ quản trị viên.';
+        }
+      }
       if(upstream.status===409&&adminUser)message='Phải giữ ít nhất một quản trị viên đang hoạt động. Tải lại để kiểm tra quyền và trạng thái mới nhất.';
       if (upstream.status === 409 && projectItem && request.method === 'DELETE') message = 'Dự án còn dữ liệu liên kết nên chưa thể xóa.';
       if (upstream.status === 409 && issue) message = 'Dữ liệu đã thay đổi hoặc còn liên kết. Tải lại để kiểm tra trước khi thực hiện lại.';

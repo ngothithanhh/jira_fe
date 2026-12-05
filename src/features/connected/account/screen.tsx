@@ -8,7 +8,6 @@ import { Avatar, Btn, Card, Field, InlineAlert, PageHeading, TextInput } from '@
 import { changeConnectedPassword, completeConnectedMutation, connectedMutation, hasPendingLogout } from '../client';
 import { useProjectMutationScope } from '../projects/queries';
 import { useSession, type AccountContext } from '../session';
-import { AccountEmailVerification } from '../registration/account-screen';
 import { invitationId } from '../invitations/contract';
 import { validNewPassword, validOldPassword, type PasswordDraft, type ProfileDraft } from './contract';
 
@@ -187,7 +186,6 @@ function AccountForm({ context }: { context: AccountContext }) {
           </form>
         </Card>
       </div>
-      <AccountEmailVerification userId={user.userId} />
       {invitationReturn && <Link className="block text-[#0052cc]" href={invitationReturn}>Quay lại lời mời</Link>}
       <Link className="block text-[#0052cc]" href="/app/account/project-invitations">Lời mời dự án</Link>
     </div>

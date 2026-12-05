@@ -37,6 +37,20 @@ export function toGlobalBoardPosition(data:BoardData,issueId:number,columnId:num
   return all.length;
 }
 
+/** Áp dụng vị trí toàn project cho cả bản xem trước và card đã được máy chủ lưu. */
+export function placeBoardCard(data: BoardData, card: CardDto): BoardData {
+  const others = data.cards.filter((current) => current.issue.issueId !== card.issue.issueId);
+  const destination = others.filter((current) => current.columnId === card.columnId).sort(ordered);
+  destination.splice(card.position, 0, card);
+  return {
+    ...data,
+    cards: [
+      ...others.filter((current) => current.columnId !== card.columnId),
+      ...destination.map((current, position) => ({ ...current, position })),
+    ],
+  };
+}
+
 /** Chỉ trạng thái còn map vào cột và workflow cho phép; giữ status hiện tại khi reorder cùng cột. */
 export function allowedBoardTargets(card:CardDto,column:ColumnDto,allowed:StatusDto[]) {
   return column.mappedStatusIds.filter((id)=>id===card.issue.statusId||allowed.some((s)=>s.statusId===id));

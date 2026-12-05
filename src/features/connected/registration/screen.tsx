@@ -1,10 +1,9 @@
 'use client';
 
-import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
-import { ClipboardList } from 'lucide-react';
-import { FONT, InlineAlert } from '@/components/project-ui/kit';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
+import { Modal } from '@/components/project-ui/kit';
 import { ConnectedAuthScreen } from '../auth-screen';
 import { ConnectedError, safeReturnTo } from '../client';
 import { challengeId, type VerificationView } from './contract';
@@ -25,6 +24,17 @@ export function ConnectedRegistrationScreen() {
   const busy = useRef(false);
   const [otpVersion, setOtpVersion] = useState(0);
 
+  const finishRegistration = useCallback(() => {
+    sessionStorage.removeItem(FLOW_KEY);
+    toast.success('Đăng ký thành công. Bạn có thể đăng nhập.');
+    router.replace(signIn);
+  }, [router, signIn]);
+
+  const updateView = useCallback((next: VerificationView) => {
+    if (next.state === 'CONSUMED') finishRegistration();
+    else setView(next);
+  }, [finishRegistration]);
+
   /** Chỉ lưu ID công khai trong tab. Proof vẫn do BFF giữ để phát hiện flow đã đổi. */
   useEffect(() => {
     const controller = new AbortController();
@@ -35,7 +45,7 @@ export function ConnectedRegistrationScreen() {
         const next = await verificationStatus(REGISTRATION, challengeId(stored) ? stored : undefined, controller.signal);
         if (controller.signal.aborted) return;
         if (abandoned && next.challengeId === abandoned) return;
-        if (next.state === 'CONSUMED') router.replace(signIn);
+        if (next.state === 'CONSUMED') finishRegistration();
         else if (next.challengeId) {
           sessionStorage.setItem(FLOW_KEY, next.challengeId);
           setView(next);
@@ -51,9 +61,9 @@ export function ConnectedRegistrationScreen() {
     }
     void restore();
     return () => controller.abort();
-  }, [router, signIn]);
+  }, [finishRegistration]);
 
-  useDeliveryPoll(REGISTRATION, view, pending, setView);
+  useDeliveryPoll(REGISTRATION, view, pending, updateView);
 
   function open(next: VerificationView) {
     if (!next.challengeId) return;
@@ -62,11 +72,15 @@ export function ConnectedRegistrationScreen() {
     setView(next);
   }
 
+  function editRegistration() {
+    if (!view?.challengeId || busy.current) return;
+    sessionStorage.setItem(FLOW_KEY, EDITING + view.challengeId);
+    setError('');
+    setView(null);
+  }
+
   async function read(id: string) {
-    const next = await verificationStatus(REGISTRATION, id);
-    if (next.state === 'CONSUMED') {
-      router.replace(signIn);
-    } else setView(next);
+    updateView(await verificationStatus(REGISTRATION, id));
   }
 
   async function act(action: 'verify' | 'resend' | 'status', code?: string) {
@@ -78,8 +92,7 @@ export function ConnectedRegistrationScreen() {
     try {
       if (action === 'verify') {
         await registrationWrite(REGISTRATION + '/verify', { challengeId: id, code });
-        sessionStorage.removeItem(FLOW_KEY);
-        router.replace(signIn);
+        finishRegistration();
       } else if (action === 'resend') {
         setView(await registrationWrite<VerificationView>(REGISTRATION + '/resend', { challengeId: id }));
         setOtpVersion((version) => version + 1);
@@ -99,20 +112,13 @@ export function ConnectedRegistrationScreen() {
   }
 
   if (restoring) return <p className="p-8 text-center" role="status">Đang kiểm tra lượt đăng ký…</p>;
-  if (!view) return <ConnectedAuthScreen register onRegistered={open} registrationNotice={error} />;
-  return <div className="min-h-screen bg-[#f4f5f7] px-4 py-12 text-[#172b4d]" style={FONT}>
-    <div className="mx-auto max-w-[420px]">
-      <Link href="/app/projects" className="mb-6 flex items-center justify-center gap-2 text-[22px] font-semibold">
-        <ClipboardList size={28} className="text-[#0052cc]" />Quản lý dự án
-      </Link>
-      <section className="space-y-5 rounded-[3px] bg-white px-8 py-8 shadow-[0_0_10px_rgba(9,30,66,0.1)]">
-        <h1 className="text-center text-xl font-semibold">Xác minh email</h1>
-        {view.state === 'CONSUMED' ? <InlineAlert tone="success">Email đã xác minh. Bạn có thể đăng nhập.</InlineAlert>
-          : <OtpForm key={view.challengeId + ':' + otpVersion} view={view} pending={pending} error={error}
-            verify={(code) => void act('verify', code)} resend={() => void act('resend')} refresh={() => void act('status')}
-            edit={() => { sessionStorage.setItem(FLOW_KEY, EDITING + view.challengeId); setError(''); setView(null); }} />}
-        <Link className="text-sm text-[#0052cc] hover:underline" href={signIn}>Đăng nhập</Link>
-      </section>
-    </div>
-  </div>;
+  return <>
+    <ConnectedAuthScreen register onRegistered={open} registrationNotice={view ? undefined : error} />
+    {view && <Modal open title="Xác minh email" description="Nhập mã 6 số để hoàn tất đăng ký." width={460}
+      onOpenChange={(open) => { if (!open) editRegistration(); }}>
+      <OtpForm key={view.challengeId + ':' + otpVersion} view={view} pending={pending} error={error} autoFocus
+        verify={(code) => void act('verify', code)} resend={() => void act('resend')} refresh={() => void act('status')}
+        edit={editRegistration} />
+    </Modal>}
+  </>;
 }

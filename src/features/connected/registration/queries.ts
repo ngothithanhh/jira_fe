@@ -5,7 +5,6 @@ import { ConnectedError, connectedRequest } from '../client';
 import type { VerificationView } from './contract';
 
 export const REGISTRATION = 'auth/registration';
-export const ACCOUNT_EMAIL = 'account/email-verification';
 const ID_HEADER = 'X-Jira-Challenge-Id';
 
 export type RegistrationInput = { email: string; password: string; userName: string; fullName: string };

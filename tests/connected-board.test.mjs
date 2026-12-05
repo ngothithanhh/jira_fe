@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {boardBody,boardRoute} from '../src/features/connected/board/contract.ts';
-import {buildBoardView,toGlobalBoardPosition,allowedBoardTargets,emptyFilter} from '../src/features/connected/board/model.ts';
+import {buildBoardView,placeBoardCard,toGlobalBoardPosition,allowedBoardTargets,emptyFilter} from '../src/features/connected/board/model.ts';
 import {backendRoute} from '../src/features/connected/server.ts';
 const col={columnId:10,columnName:'Todo',position:1,wipLimit:4,mappedStatusIds:[1,2]};
 const card=(id,position,columnId=10)=>({issue:{issueId:id,projectId:1,issueKey:'P-'+id,summary:'Task '+id,statusId:1,assigneeId:null,issueTypeId:3},columnId,position,version:0});
@@ -15,6 +15,20 @@ test('translate sprint index around hidden project cards after excluding dragged
   assert.equal(toGlobalBoardPosition(data,2,10,1),3);assert.equal(toGlobalBoardPosition(data,4,10,0),1);
   assert.equal(toGlobalBoardPosition({...data,sprintIssueIds:[9]},9,10,0),5);
   assert.throws(()=>toGlobalBoardPosition(data,9,10,3));assert.throws(()=>toGlobalBoardPosition(data,9,10,-1));
+});
+test('optimistic placement keeps sprint drop order and leaves the server snapshot unchanged', () => {
+  const target = { ...col, columnId: 20, position: 2 };
+  const original = {
+    ...data, board: { ...data.board, columns: [col, target] },
+    cards: [card(2, 0), card(1, 0, 20), card(4, 1, 20), card(5, 2, 20), card(9, 3, 20)],
+  };
+  const move = { ...original.cards[0], columnId: 20, position: toGlobalBoardPosition(original, 2, 20, 1) };
+  const moved = buildBoardView(placeBoardCard(original, move), emptyFilter);
+  assert.deepEqual(moved.columns[0].shown, []);
+  assert.deepEqual(moved.columns[1].shown.map((c) => c.issue.issueId), [4, 2, 9]);
+  assert.deepEqual(moved.columns[1].all.map((c) => c.issue.issueId), [1, 4, 5, 2, 9]);
+  assert.equal(moved.columns[1].load, 5);
+  assert.equal(buildBoardView(original, emptyFilter).columns[0].shown[0].issue.issueId, 2);
 });
 test('target statuses intersect workflow and mapping; same-status reorder needs no transition',()=>{
   assert.deepEqual(allowedBoardTargets(card(2,1),col,[{statusId:2},{statusId:99}]),[1,2]);

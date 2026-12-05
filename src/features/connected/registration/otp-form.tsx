@@ -8,15 +8,15 @@ const deliveryCopy: Record<DeliveryState, string> = {
   QUEUED: 'Yêu cầu đang chờ gửi.',
   SENDING: 'Máy chủ đang gửi mã.',
   RETRY_WAIT: 'Máy chủ đang chờ thử gửi lại.',
-  PROVIDER_ACCEPTED: 'Brevo đã nhận yêu cầu gửi. Kiểm tra Inbox hoặc Spam.',
+  PROVIDER_ACCEPTED: 'Đã gửi mã xác minh',
   UNKNOWN: 'Chưa xác nhận được kết quả gửi. Kiểm tra hộp thư trước khi yêu cầu mã khác.',
   FAILED: 'Không gửi được mã. Bạn có thể yêu cầu mã mới khi đến hạn.',
   SUPERSEDED: 'Yêu cầu gửi mã này đã kết thúc.',
 };
 
-export function OtpForm({ view, pending, error, verify, resend, refresh, edit }: {
+export function OtpForm({ view, pending, error, verify, resend, refresh, edit, autoFocus }: {
   view: VerificationView; pending: boolean; error: string; verify: (code: string) => void;
-  resend: () => void; refresh: () => void; edit?: () => void;
+  resend: () => void; refresh: () => void; edit?: () => void; autoFocus?: boolean;
 }) {
   const [code, setCode] = useState('');
   const [now, setNow] = useState(() => Date.now());
@@ -43,7 +43,7 @@ export function OtpForm({ view, pending, error, verify, resend, refresh, edit }:
     {!locked && !proofActive && <InlineAlert tone="error">Lượt xác minh đã hết hạn. Hãy bắt đầu lại.</InlineAlert>}
     {!locked && proofActive && !canVerify && <InlineAlert tone="error">Mã đã hết hạn. Hãy yêu cầu mã mới.</InlineAlert>}
     {error && <InlineAlert tone="error">{error}</InlineAlert>}
-    {canVerify && <><Field label="Mã xác minh" required>{(props) => <TextInput {...props} required inputMode="numeric"
+    {canVerify && <><Field label="Mã xác minh" required>{(props) => <TextInput {...props} required inputMode="numeric" autoFocus={autoFocus}
       autoComplete="one-time-code" maxLength={6} pattern="[0-9]{6}" value={code}
       onChange={(event) => setCode(event.target.value.replace(/[^0-9]/g, '').slice(0, 6))} />}</Field>
       <p className="text-sm text-[#42526e]">Mã hết hạn sau {Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, '0')}.</p>

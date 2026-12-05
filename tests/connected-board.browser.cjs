@@ -114,14 +114,30 @@ async function setup(){
     await page.reload();await page.locator('article').first().waitFor();assert.equal(await page.locator('article').nth(1).getAttribute('aria-label'),'Card '+created[0].issueKey);
     check('keyboard reorder translates sprint position with hidden project cards and persists after F5');
     // Kéo bằng chuột sang cột có hai status để kiểm dialog chọn đích.
-    const target=page.getByRole('region',{name:'Cột In Progress',exact:true});
+    const target=page.getByRole('region',{name:'Cột In Progress',exact:true,includeHidden:true});
+    const movedCard=target.locator(`article[aria-label="Card ${created[0].issueKey}"]`);
+    const transitions='**/api/backend/workflows/allowed-transitions?*';
+    let resumeDropWorkflow;
+    const dropWorkflowGate=new Promise((resolve)=>{resumeDropWorkflow=resolve;});
+    await page.route(transitions,async(route)=>{await dropWorkflowGate;await route.continue();});
     const from=await a.boundingBox(),to=await target.boundingBox();await page.mouse.move(from.x+5,from.y+5);await page.mouse.down();await page.mouse.move(from.x+15,from.y+15,{steps:5});await page.mouse.move(to.x+100,to.y+100,{steps:20});await page.mouse.up();
-    const move=page.getByRole('dialog',{name:'Chuyển '+created[0].issueKey,exact:true});await move.waitFor();
-    await move.getByRole('button',{name:env.doing.statusName,exact:true}).click();await move.waitFor({state:'hidden'});
+    try{await movedCard.waitFor({timeout:2000});}finally{resumeDropWorkflow();await page.unroute(transitions);}
+    const move=page.getByRole('dialog',{name:'Chuyển '+created[0].issueKey,exact:true});await move.waitFor();assert.ok(await movedCard.isVisible());
+    const saveRoute=`**/api/backend/boards/${board.boardId}/issues/${created[0].issueId}/move`;
+    let finishSave;
+    const saveGate=new Promise((resolve)=>{finishSave=resolve;});
+    const saveStarted=page.waitForRequest((req)=>req.method()==='PUT'&&req.url().endsWith(`/issues/${created[0].issueId}/move`));
+    await page.route(saveRoute,async(route)=>{await saveGate;await route.continue();});
+    try{
+      await move.getByRole('button',{name:env.doing.statusName,exact:true}).click();await saveStarted;assert.ok(await movedCard.isVisible());
+    }finally{finishSave();await page.unroute(saveRoute);}
+    await move.waitFor({state:'hidden'});assert.ok(await movedCard.isVisible());
     assert.equal(ok(await request(page,`issues/${created[0].issueId}`)).statusId,env.doing.statusId);
     await page.getByRole('button',{name:'Thao tác '+created[1].issueKey,exact:true}).click();await page.getByRole('menuitem',{name:'Chuyển tới…',exact:true}).click();
     const second=page.getByRole('dialog',{name:'Chuyển '+created[1].issueKey,exact:true});await second.getByRole('button',{name:env.qa.statusName,exact:true}).click();
     await page.getByText(/Card\/cấu hình đã thay đổi/).first().waitFor();assert.equal(ok(await request(page,`issues/${created[1].issueId}`)).statusId,env.todo.statusId);
+    const todoCard=page.getByRole('region',{name:'Cột To Do',exact:true,includeHidden:true}).locator(`article[aria-label="Card ${created[1].issueKey}"]`);
+    await todoCard.waitFor();
     await second.getByRole('button',{name:'Hủy',exact:true}).click();
     check('mouse cross-column drag asks status; WIP includes hidden project cards and rejects overflow409');
     await page.getByLabel('Tìm trên board').fill(created[0].issueKey);assert.equal(await a.getAttribute('data-rfd-drag-handle-draggable-id'),null);
