@@ -204,7 +204,7 @@ export async function backendRoute(request: Request, path: string[]) {
     try { body = issueBody(issue.kind, JSON.parse(raw)); }
     catch (error) { return failure(400, error instanceof SyntaxError ? 'Dữ liệu không hợp lệ.' : (error as Error).message); }
   }
-  if (member === 'search' || member === 'add' || member === 'role') {
+  if (member === 'search' || member === 'suggest' || member === 'add' || member === 'role') {
     const raw = await request.text();
     if (raw.length > 8192) return failure(413, 'Dữ liệu quá dài.');
     try { body = memberBody(member, JSON.parse(raw)); }

@@ -10,6 +10,7 @@ export type IssueDto = {
   statusId: number; statusName: string; issueTypeId: number; issueTypeName: string;
   assigneeId: number | null; assigneeName: string | null; reporterId: number | null; reporterName: string | null;
   parentIssueId: number | null; createdAt: string; updatedAt: string;
+  schedule?: { startDate: string | null; endDate: string | null };
 };
 export type IssuePage = { items: IssueDto[]; page: number; size: number; totalItems: number; totalPages: number };
 export type SprintDto = { sprintId: number; projectId: number; sprintName: string; goal: string | null;
@@ -32,7 +33,7 @@ export function planningIssue(issue: IssueDto, statuses: StatusDto[]): PlanningI
   if (!status) throw new Error('Thiếu cấu hình trạng thái. Vui lòng tải lại.');
   return { id: issue.issueId, key: issue.issueKey, title: issue.summary, description: issue.description ?? '', type: issue.issueTypeName,
     status: issue.statusName, statusCategory: status.statusCategory, priority: issue.priority ?? 'MEDIUM', points: issue.storyPoints,
-    assignee: issue.assigneeName, assigneeId: issue.assigneeId, version: issue.version };
+    assignee: issue.assigneeName, assigneeId: issue.assigneeId, version: issue.version, parentIssueId: issue.parentIssueId ?? null };
 }
 
 /** DTO phải thuộc dự án đang mở, tránh cache/detail nhầm ID khi thay URL hoặc dữ liệu upstream sai. */

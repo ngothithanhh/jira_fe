@@ -76,7 +76,7 @@ export function WorkflowScreen({readOnly=false}:{readOnly?:boolean}){
 export function ProjectTypeSettings({projectId}:{projectId:number}){
   const project=useConnectedProject(projectId),types=useConfiguration('types'),assigned=useConfiguration('project-types',projectId),write=useConfigurationWrite(projectId);
   const [adding,setAdding]=useState(false),[selected,setSelected]=useState(''),[removing,setRemoving]=useState<ProjectType|null>(null),[saved,setSaved]=useState('');
-  const context=project.data?.context,canEdit=!!context&&(context.systemAdmin||context.projectPermissions.some(p=>p==='UPDATE_PROJECT'||p==='MANAGE_BOARD'));
+  const canEdit=project.data?.context.canManageIssueTypes===true;
   const blocked=!canEdit||project.isError||types.isError||assigned.isError||write.busy||write.uncertain;
   const available=types.data?.filter(t=>!assigned.data?.some(a=>a.issueTypeId===t.issueTypeId))||[];
   const close=()=>{if(!write.busy){setAdding(false);setRemoving(null);write.clearError();}};

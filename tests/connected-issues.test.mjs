@@ -16,9 +16,10 @@ test('search giữ trang 0, escape keyword và không gửi assigneeId khi unass
 });
 
 test('mapper dùng category DB dù tên DONE tùy chỉnh; null user/version không thành ID0', () => {
-  const issue = {issueId:14,issueKey:'SHOP-25',projectId:6,summary:'Test',statusId:9,statusName:'Đã nghiệm thu',assigneeId:null,assigneeName:null,version:null,storyPoints:0};
+  const issue = {issueId:14,issueKey:'SHOP-25',projectId:6,summary:'Test',statusId:9,statusName:'Đã nghiệm thu',assigneeId:null,assigneeName:null,version:null,storyPoints:0,parentIssueId:6};
   const mapped = planningIssue(issue,[{statusId:9,statusName:'Đã nghiệm thu',statusCategory:'DONE'}]);
   assert.equal(mapped.statusCategory,'DONE'); assert.equal(mapped.assigneeId,null); assert.equal(mapped.version,null);
+  assert.equal(mapped.parentIssueId,6);
   assert.throws(() => planningIssue(issue,[]),/cấu hình/);
   assert.throws(() => assertProject(issue,7),/không thuộc/);
 });
@@ -56,6 +57,26 @@ test('body không chuyển reporter/actor/version từ browser, kiểm integer v
   assert.throws(() => issueBody('order',{issueIds:[0]}));
   assert.equal(issueBody('order',{issueIds:[]}),'{"issueIds":[]}');
   assert.throws(() => issueBody('sprint',{projectId:2,sprintName:'Sprint',startDate:'2026-11-12T00:00:00',endDate:'2026-11-11T00:00:00'}));
+});
+
+test('issue schedule accepts date-only ranges and explicit clearing', () => {
+  const content = { summary: 'Lập kế hoạch', priority: 'MEDIUM' };
+  const schedule = { startDate: '2026-12-06', endDate: '2026-12-06' };
+  assert.deepEqual(JSON.parse(issueBody('create', { ...content, projectId: 2, issueTypeId: 5, schedule })).schedule, schedule);
+  assert.deepEqual(JSON.parse(issueBody('edit', { ...content, schedule: { startDate: null, endDate: null } })).schedule,
+    { startDate: null, endDate: null });
+  assert.equal(JSON.parse(issueBody('edit', content)).schedule, undefined);
+  assert.throws(() => issueBody('edit', { ...content, schedule: { ...schedule, endDate: '2026-02-31' } }), /Ngày thực hiện/);
+  assert.throws(() => issueBody('edit', { ...content, schedule: { ...schedule, endDate: '2026-12-05' } }), /không được trước/);
+});
+
+test('issue edit forwards only changed fields, including an explicit unassignment', () => {
+  assert.deepEqual(JSON.parse(issueBody('edit', { description: '', assigneeId: null, statusId: 12, actorId: 3 })),
+    { description: '', assigneeId: null, statusId: 12 });
+  assert.deepEqual(JSON.parse(issueBody('edit', { assigneeId: 42 })), { assigneeId: 42 });
+  assert.throws(() => issueBody('edit', { assigneeId: 0 }), /người phụ trách/);
+  assert.throws(() => issueBody('edit', { statusId: null }), /trạng thái/);
+  assert.throws(() => issueBody('edit', { summary: ' ' }), /summary/);
 });
 
 test('BFF bảo vệ Origin/Bearer và chuyển đúng hợp đồng issue, không tự retry', async () => {

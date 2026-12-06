@@ -86,11 +86,18 @@ const ok=(r)=>{assert.ok(r.status>=200&&r.status<300,JSON.stringify(r));return r
     issue=ok(await request(page,`issues/${issue.issueId}`));assert.equal(issue.storyPoints,8);assert.equal(issue.summary,tag+' Thanh toán đã sửa');
     check('create double submit sends one request; detail metadata persists through API and reload');
     await panel.getByLabel('Người phụ trách',{exact:true}).selectOption(String(dev.id));
-    await panel.getByRole('button',{name:'Lưu phân công',exact:true}).click();await page.getByText('Đã cập nhật người phụ trách',{exact:true}).waitFor();
-    assert.equal(ok(await request(page,`issues/${issue.issueId}`)).assigneeId,dev.id);
     await panel.getByLabel('Chuyển trạng thái',{exact:true}).selectOption(String(workflow.progress.statusId));
-    await panel.getByRole('button',{name:'Đổi trạng thái',exact:true}).click();await page.getByText('Đã đổi trạng thái',{exact:true}).waitFor();
-    assert.equal(ok(await request(page,`issues/${issue.issueId}`)).statusId,workflow.progress.statusId);
+    await panel.getByLabel(/^Mô tả/).fill('Lưu cùng người phụ trách và trạng thái');
+    const combined=page.waitForResponse((response)=>response.request().method()==='PUT' && response.url().endsWith('/api/backend/issues/'+issue.issueId));
+    await panel.getByRole('button',{name:'Lưu thay đổi',exact:true}).click();
+    assert.deepEqual((await combined).request().postDataJSON(),{
+      description:'Lưu cùng người phụ trách và trạng thái',assigneeId:dev.id,statusId:workflow.progress.statusId,
+    });
+    await assertEventually(async()=>assert.ok(await panel.getByRole('button',{name:'Lưu thay đổi',exact:true}).isDisabled()));
+    const combinedIssue=ok(await request(page,`issues/${issue.issueId}`));
+    assert.equal(combinedIssue.assigneeId,dev.id);
+    assert.equal(combinedIssue.statusId,workflow.progress.statusId);
+    assert.equal(combinedIssue.description,'Lưu cùng người phụ trách và trạng thái');
     // Form sạch nhận refetch mới, dirty giữ draft khi mạng lỗi và không bị mất vì nhánh error.
     const fresh=ok(await request(page,`issues/${issue.issueId}`));
     ok(await request(page,`issues/${issue.issueId}`,'PUT',{summary:fresh.summary,description:'Mô tả do lượt khác cập nhật',priority:'HIGH',storyPoints:9}));
@@ -219,6 +226,40 @@ const ok=(r)=>{assert.ok(r.status>=200&&r.status<300,JSON.stringify(r));return r
     await confirm.getByRole('button',{name:'Xác nhận xóa',exact:true}).click();await page.getByRole('dialog').waitFor({state:'hidden'});
     assert.equal((await request(page,`issues/${issue.issueId}`)).status,404);
     check('typed-key/version delete succeeds only after explicit confirmation');
+
+    const parent=ok(await request(page,'issues','POST',{
+      projectId:shop.id,issueTypeId:types[0].issueTypeId,summary:tag+' Công việc cha',priority:'MEDIUM',
+    }));
+    await page.goto(base+'/app/projects/'+shop.id+'/backlog');
+    const product=page.getByRole('region',{name:'Backlog',exact:true});
+    await product.getByRole('button',{name:'Tạo công việc',exact:true}).click();
+    const createChild=page.getByRole('dialog',{name:'Tạo công việc',exact:true});
+    const childName=tag+' Công việc con';
+    assert.equal(await createChild.getByLabel('Tìm công việc cha',{exact:true}).count(),0);
+    await createChild.getByLabel(/^Tên công việc/).fill(childName);
+    await createChild.getByLabel(/^Mô tả/).fill('Mô tả công việc con từ Backlog.');
+    await createChild.getByLabel('Ngày bắt đầu',{exact:true}).fill('2026-12-06');
+    await createChild.getByLabel('Ngày kết thúc',{exact:true}).fill('2026-12-10');
+    await createChild.getByLabel('Công việc cha',{exact:true}).selectOption(String(parent.issueId));
+    const childSaved=page.waitForResponse((r)=>r.request().method()==='POST'&&r.url().endsWith('/api/backend/issues'));
+    await createChild.getByRole('button',{name:'Tạo công việc',exact:true}).click();
+    const child=await (await childSaved).json();
+    assert.equal(child.parentIssueId,parent.issueId);
+    assert.equal(child.description,'Mô tả công việc con từ Backlog.');
+    assert.deepEqual(child.schedule,{startDate:'2026-12-06',endDate:'2026-12-10'});
+    await createChild.waitFor({state:'hidden'});
+    const openBacklogChildren=product.getByRole('button',{name:'Mở công việc con của '+parent.issueKey,exact:true});
+    await openBacklogChildren.waitFor();
+    assert.equal(await product.getByText(childName,{exact:true}).count(),0);
+    await openBacklogChildren.click();
+    await product.getByTitle('Công việc con của '+parent.issueKey,{exact:true}).waitFor();
+    await product.getByRole('button',{name:'Thu gọn công việc con của '+parent.issueKey,exact:true}).click();
+    assert.equal(await product.getByText(childName,{exact:true}).count(),0);
+    await page.goto(base+'/app/projects/'+shop.id+'/issues');
+    const childRow=page.getByRole('row').filter({hasText:childName});
+    await page.getByRole('button',{name:'Mở công việc con của '+parent.issueKey,exact:true}).click();
+    await childRow.getByTitle('Công việc con của '+parent.issueKey,{exact:true}).waitFor();
+    check('Backlog uses the shared create form and both screens show the parent relationship');
 
     const devContext=await browser.newContext({viewport:{width:390,height:844}});const dp=await devContext.newPage();
     await login(dp,dev);await dp.goto(base+`/app/projects/${shop.id}/backlog`);await dp.getByRole('heading',{name:'Backlog',exact:true}).waitFor();

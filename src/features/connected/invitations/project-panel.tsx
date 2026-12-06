@@ -1,10 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { Btn, Card, Field, InlineAlert, Modal, SelectInput, TextInput } from '@/components/project-ui/kit';
+import { Btn, Card, Field, InlineAlert, Modal, SelectInput } from '@/components/project-ui/kit';
 import type { ProjectRole } from '../members/queries';
 import { deliveryLabel, inviteStates, projectInvites, stateLabel, validInviteEmail, type Invitation, type InvitationPage } from './contract';
 import { useInvitationRead, useInvitationWrite } from './queries';
+import { RecipientEmailField } from './recipient-email-field';
 
 export function ProjectInvitations({ actor, projectId, roles, hasManager, canWrite, visible, create, close, reloadProject }: {
   actor: number; projectId: number; roles: ProjectRole[]; hasManager: boolean; canWrite: boolean;
@@ -48,7 +49,9 @@ export function ProjectInvitations({ actor, projectId, roles, hasManager, canWri
         {list.data?.items.map((item) => <li key={item.invitationId} className="flex flex-wrap items-center justify-between gap-2 py-3">
           <div className="min-w-0">
             <p className="break-all font-medium">{item.email}</p>
-            <p className="text-sm">{item.roleName} · {stateLabel[item.state]} · {deliveryLabel[item.deliveryState ?? ''] ?? 'Chưa có trạng thái gửi'}</p>
+            <p className="text-sm">{item.roleName} · {stateLabel[item.state]}
+              {item.deliveryState !== 'PROVIDER_ACCEPTED' && <> · {deliveryLabel[item.deliveryState ?? ''] ?? 'Chưa có trạng thái gửi'}</>}
+            </p>
             {item.deliveryError === 'MAIL_REAUTH' && <p className="text-sm">Dịch vụ gửi thư cần được xác thực lại.</p>}
             <time className="text-sm" dateTime={item.expiresAt}>Hết hạn {new Date(item.expiresAt).toLocaleString('vi-VN')}</time>
           </div>
@@ -74,7 +77,7 @@ export function ProjectInvitations({ actor, projectId, roles, hasManager, canWri
         });
       }}>
         {!canWrite && <InlineAlert tone="warning">Chưa xác nhận được quyền mời. <Btn type="button" onClick={reloadProject}>Tải lại dự án</Btn></InlineAlert>}
-        <Field label="Email người nhận" required>{(props) => <TextInput {...props} type="email" maxLength={100} value={email} onChange={(event) => setEmail(event.target.value)} />}</Field>
+        <RecipientEmailField actor={actor} projectId={projectId} email={email} setEmail={setEmail} disabled={blocked} />
         <Field label="Vai trò trong dự án" required>{(props) => <SelectInput {...props} value={selectedRole} onChange={(event) => setRoleId(Number(event.target.value))}>
           {available.map((role) => <option key={role.role} value={role.role}>{role.roleName}</option>)}
         </SelectInput>}</Field>

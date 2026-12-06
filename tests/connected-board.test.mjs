@@ -10,11 +10,47 @@ test('view uses sprint membership and full-project WIP; unmapped survives filter
   const v=buildBoardView(data,emptyFilter);assert.deepEqual(v.columns[0].cards.map(c=>c.issue.issueId),[2,4]);assert.equal(v.columns[0].load,5);assert.equal(v.columns[0].full,true);assert.equal(v.unmapped[0].issue.issueId,9);
   const filtered=buildBoardView(data,{...emptyFilter,keyword:'P-4',assignee:'none',typeId:'3'});assert.equal(filtered.filtered,true);assert.equal(filtered.columns[0].shown.length,1);assert.equal(filtered.columns[0].load,5);
 });
+test('cards resolve the nearest Epic through parents even when the Epic is outside the sprint', () => {
+  const epic = { ...card(1, 0).issue, issueTypeName: 'Epic', summary: 'Checkout' };
+  const parent = { ...card(2, 1).issue, parentIssueId: 1 };
+  const nested = { ...card(4, 3).issue, parentIssueId: 2 };
+  const cycle = { ...card(9, 0, null).issue, parentIssueId: 9 };
+  const view = buildBoardView({
+    ...data,
+    sprintIssueIds: [2, 4, 5, 9],
+    cards: [{ ...card(1, 0), issue: epic }, { ...card(2, 1), issue: parent },
+      { ...card(4, 3), issue: nested }, card(5, 4), { ...card(9, 0, null), issue: cycle }],
+  }, { ...emptyFilter, keyword: 'P-4' });
+  assert.equal(view.epics.get(2), epic);
+  assert.equal(view.epics.get(4), epic);
+  assert.equal(view.epics.has(5), false);
+  assert.equal(view.epics.has(9), false);
+  assert.deepEqual(view.columns[0].shown.map(({ issue }) => issue.issueId), [4]);
+});
 test('translate sprint index around hidden project cards after excluding dragged card',()=>{
   assert.equal(toGlobalBoardPosition(data,9,10,0),1);assert.equal(toGlobalBoardPosition(data,9,10,1),3);assert.equal(toGlobalBoardPosition(data,9,10,2),4);
   assert.equal(toGlobalBoardPosition(data,2,10,1),3);assert.equal(toGlobalBoardPosition(data,4,10,0),1);
   assert.equal(toGlobalBoardPosition({...data,sprintIssueIds:[9]},9,10,0),5);
   assert.throws(()=>toGlobalBoardPosition(data,9,10,3));assert.throws(()=>toGlobalBoardPosition(data,9,10,-1));
+});
+test('Epic stays available for labels and server positions but is hidden in columns and unmapped cards', () => {
+  const epic = { ...card(1, 0).issue, issueTypeName: 'Epic' };
+  const child = { ...card(2, 1).issue, parentIssueId: 1 };
+  const unmappedEpic = { ...card(9, 0, null).issue, issueTypeName: 'EPIC' };
+  const sprint = {
+    ...data,
+    cards: [{ ...card(1, 0), issue: epic }, { ...card(2, 1), issue: child }, card(4, 0, 20),
+      { ...card(9, 0, null), issue: unmappedEpic }],
+    sprintIssueIds: [1, 2, 4, 9],
+  };
+  const view = buildBoardView(sprint, emptyFilter);
+  assert.deepEqual(view.columns[0].shown.map(({ issue }) => issue.issueId), [2]);
+  assert.equal(view.columns[0].load, 2);
+  assert.deepEqual(view.unmapped, []);
+  assert.equal(view.epics.get(2), epic);
+  assert.equal(toGlobalBoardPosition(sprint, 4, 10, 0), 1);
+  assert.equal(toGlobalBoardPosition(sprint, 4, 10, 1), 2);
+  assert.throws(() => toGlobalBoardPosition(sprint, 4, 10, 2), /Vị trí/);
 });
 test('optimistic placement keeps sprint drop order and leaves the server snapshot unchanged', () => {
   const target = { ...col, columnId: 20, position: 2 };

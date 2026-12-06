@@ -10,6 +10,7 @@ export type AccountContext = {
   globalPermissions: string[];
   projectId: number | null;
   projectPermissions: string[];
+  canManageIssueTypes: boolean;
 };
 const SessionContext = createContext<(ReturnType<typeof useAccount> & { switching: boolean }) | null>(null);
 const SESSION_KEY = ['connected', 'session'] as const;

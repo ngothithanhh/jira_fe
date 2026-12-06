@@ -46,7 +46,7 @@ export function useConfiguration<K extends keyof Catalog>(kind:K,projectId?:numb
     }});
 }
 
-/** Mutation catalog dùng admin gate; mutation project dùng MANAGE_BOARD/UPDATE_PROJECT đúng project và recheck sau chờ khóa. */
+/** Mutation kiểm lại quyền theo phạm vi hệ thống hoặc dự án sau khi chờ khóa phiên. */
 export function useConfigurationWrite(projectId?:number){
   const session=useSession(),actor=session.data?.user.userId,client=useQueryClient(),capture=useProjectMutationScope();
   const locked=useRef(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[uncertain,setUncertain]=useState(false);
@@ -64,7 +64,7 @@ export function useConfigurationWrite(projectId?:number){
       await connectedMutation(path,actor,init,()=>{
         if(!current())return false;
         if(projectId!==undefined){const key=projectKeys.detail(actor,projectId),data=client.getQueryData<{context:AccountContext}>(key);
-          return client.getQueryState(key)?.status==='success'&&!!data&&(data.context.systemAdmin||data.context.projectPermissions.some(p=>p==='MANAGE_BOARD'||p==='UPDATE_PROJECT'));}
+          return client.getQueryState(key)?.status==='success'&&data?.context.canManageIssueTypes===true;}
         return client.getQueryState(configGateKey(actor))?.status==='success'&&client.getQueryData<AccountContext>(configGateKey(actor))?.systemAdmin===true;
       });
       await client.invalidateQueries({predicate:affected,refetchType:'none'});

@@ -11,6 +11,7 @@ export type PlanningIssue = {
   assignee: string | null;
   assigneeId: number | null;
   version: number | null;
+  parentIssueId?: number | null;
 };
 
 export type PlanningSprint = {
@@ -36,7 +37,7 @@ export type SprintDraft = { name: string; goal: string; startDate: string; endDa
 export type IssueDraft = { title: string; typeId: number; priority: string };
 export type IssueEdit = { description: string; points: number };
 export type PlanningActions = {
-  createIssue: (draft: IssueDraft) => Promise<void>;
+  createIssue?: (draft: IssueDraft) => Promise<void>;
   createSprint: (draft: SprintDraft) => Promise<void>;
   moveIssue: (issueId: number, from: number | null, to: number | null) => Promise<void>;
   reorder: (group: number | null, issueIds: number[]) => Promise<void>;

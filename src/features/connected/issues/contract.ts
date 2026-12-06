@@ -62,15 +62,44 @@ export function issueBody(kind: Kind, input: unknown): string | undefined {
     out[key] = key === 'summary' || key === 'sprintName' ? v.trim() : v;
   };
   if (kind === 'create' || kind === 'edit') {
-    text('summary',255,true); text('description',255); text('priority',50,true);
-    if (!priorities.includes(value.priority as typeof priorities[number])) throw new Error('Mức ưu tiên không hợp lệ.');
+    text('summary',255,kind === 'create' || value.summary !== undefined);
+    text('description',255);
+    text('priority',50,kind === 'create' || value.priority !== undefined);
+    if (value.priority !== undefined && !priorities.includes(value.priority as typeof priorities[number])) throw new Error('Mức ưu tiên không hợp lệ.');
+    if (value.schedule !== undefined) {
+      const schedule = value.schedule;
+      if (!schedule || typeof schedule !== 'object' || !('startDate' in schedule) || !('endDate' in schedule)
+          || Object.keys(schedule).length !== 2) throw new Error('Khoảng thời gian công việc không hợp lệ.');
+      const day = (date: unknown) => {
+        if (date === null) return null;
+        if (typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) && !date.startsWith('0000-')) {
+          const timestamp = Date.parse(date);
+          if (Number.isFinite(timestamp) && new Date(timestamp).toISOString().slice(0, 10) === date) return date;
+        }
+        throw new Error('Ngày thực hiện công việc không hợp lệ.');
+      };
+      const startDate = day(schedule.startDate), endDate = day(schedule.endDate);
+      if (startDate && endDate && startDate > endDate) throw new Error('Ngày kết thúc không được trước ngày bắt đầu.');
+      out.schedule = { startDate, endDate };
+    }
     if (kind === 'create') {
       if (!id(value.projectId) || !id(value.issueTypeId) || value.parentIssueId != null && !id(value.parentIssueId)) throw new Error('ID dự án/loại/cha không hợp lệ.');
       out.projectId = value.projectId; out.issueTypeId = value.issueTypeId;
       if (value.parentIssueId != null) out.parentIssueId = value.parentIssueId;
-    } else if (value.storyPoints !== undefined) {
-      if (typeof value.storyPoints !== 'number' || !Number.isInteger(value.storyPoints) || value.storyPoints < 0 || value.storyPoints > 2147483647) throw new Error('Story points không hợp lệ.');
-      out.storyPoints = value.storyPoints;
+    } else {
+      if (value.storyPoints !== undefined) {
+        if (typeof value.storyPoints !== 'number' || !Number.isInteger(value.storyPoints) || value.storyPoints < 0 || value.storyPoints > 2147483647) throw new Error('Story points không hợp lệ.');
+        out.storyPoints = value.storyPoints;
+      }
+      if (value.assigneeId !== undefined) {
+        if (value.assigneeId !== null && !id(value.assigneeId)) throw new Error('ID người phụ trách không hợp lệ.');
+        out.assigneeId = value.assigneeId;
+      }
+      if (value.statusId !== undefined) {
+        if (!id(value.statusId)) throw new Error('ID trạng thái không hợp lệ.');
+        out.statusId = value.statusId;
+      }
+      if (!Object.keys(out).length) throw new Error('Chưa có thay đổi để lưu.');
     }
   } else if (kind === 'order') {
     if (!Array.isArray(value.issueIds) || value.issueIds.some((v) => !id(v)) || new Set(value.issueIds).size !== value.issueIds.length) throw new Error('Danh sách sắp xếp không hợp lệ.');

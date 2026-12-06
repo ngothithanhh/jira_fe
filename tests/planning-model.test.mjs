@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mapPlanningIssue, movedPlanning, orderedPlanning } from '../src/features/backlog/model.ts';
+import { issueHierarchy, mapPlanningIssue, movedPlanning, orderedPlanning, visibleIssueRows } from '../src/features/backlog/model.ts';
 import { planningFixture } from '../src/features/backlog/fixtures.ts';
 
 test('mapper giữ ID DB, version và các quan hệ nullable', () => {
@@ -10,6 +10,7 @@ test('mapper giữ ID DB, version và các quan hệ nullable', () => {
     summary: 'Task',
     version: 9,
     assigneeId: null,
+    parentIssueId: 31,
   });
   assert.equal(issue.id, 42);
   assert.equal(issue.key, 'TEST-7');
@@ -17,6 +18,25 @@ test('mapper giữ ID DB, version và các quan hệ nullable', () => {
   assert.equal(issue.assignee, null);
   assert.equal(issue.assigneeId, null);
   assert.equal(issue.points, 0);
+  assert.equal(issue.parentIssueId, 31);
+});
+test('hierarchy groups children and keeps tasks whose parent is outside the list', () => {
+  const issues = [
+    { id: 4, parentIssueId: 2 },
+    { id: 3, parentIssueId: 1 },
+    { id: 5, parentIssueId: 99 },
+    { id: 1 },
+    { id: 2, parentIssueId: 1 },
+    { id: 6 },
+  ];
+  const rows = issueHierarchy(issues, (issue) => issue.id);
+  assert.deepEqual(rows.map(({ issue, depth }) => [issue.id, depth]), [[5, 0], [1, 0], [3, 1], [2, 1], [4, 2], [6, 0]]);
+  const visible = (expanded) => visibleIssueRows(rows, new Set(expanded), (issue) => issue.id).map(({ issue }) => issue.id);
+  assert.deepEqual(visible([]), [5, 1, 6]);
+  assert.deepEqual(visible([1]), [5, 1, 3, 2, 6]);
+  assert.deepEqual(visible([1, 2]), [5, 1, 3, 2, 4, 6]);
+  assert.deepEqual(visible([2]), [5, 1, 6]);
+  assert.deepEqual(issues.map((issue) => issue.id), [4, 3, 5, 1, 2, 6]);
 });
 test('reorder là toàn bộ scope, giữ dữ liệu cũ để rollback', () => {
   const data = structuredClone(planningFixture);

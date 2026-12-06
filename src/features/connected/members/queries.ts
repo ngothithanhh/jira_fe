@@ -15,6 +15,7 @@ export type Member = {
   assignedAt: string | null;
 };
 export type Candidate = Pick<Member, 'userId' | 'userName' | 'fullName'>;
+type MemberSuggestion = Pick<Member, 'email' | 'fullName'>;
 export type ProjectRole = { role: number; roleName: string };
 type MemberChange =
   | { kind: 'role'; userId: number; roleId: number }
@@ -70,6 +71,18 @@ export function useMemberCandidate(actorId: number, projectId: number, email: st
     refetchOnWindowFocus: false,
     queryFn: ({ signal }) => memberRead<Candidate[]>(actorId, memberPath(projectId) + '/candidates/search', {
       method: 'POST', body: JSON.stringify({ email }), signal,
+    }),
+  });
+}
+
+export function useMemberSuggestions(actorId: number, projectId: number, prefix: string | null) {
+  return useQuery({
+    queryKey: [...candidateKey(actorId, projectId), 'suggest', prefix],
+    enabled: prefix !== null,
+    retry: false,
+    refetchOnWindowFocus: false,
+    queryFn: ({ signal }) => memberRead<MemberSuggestion[]>(actorId, memberPath(projectId) + '/candidates/suggest', {
+      method: 'POST', body: JSON.stringify({ prefix }), signal,
     }),
   });
 }

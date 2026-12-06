@@ -37,9 +37,18 @@ async function setup(){
     const context=await browser.newContext({viewport:{width:1440,height:1000}});page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
     await login(page,admin);
     const types=ok(await request(page,`projects/${shop.id}/issue-types`)),created=[];
-    for(let n=1;n<=3;n++)created.push(ok(await request(page,'issues','POST',{projectId:shop.id,issueTypeId:types[0].issueTypeId,summary:tag+' Công việc '+n,priority:'MEDIUM'})));
+    const allTypes=ok(await request(page,'issue-types'));
+    const epicType=allTypes.find((type)=>type.typeName.toLowerCase()==='epic')
+      ||ok(await request(page,'issue-types','POST',{typeName:'Epic'}));
+    if(!types.some((type)=>type.issueTypeId===epicType.issueTypeId)){
+      ok(await request(page,`projects/${shop.id}/issue-types/${epicType.issueTypeId}`,'POST'));
+    }
+    const epic=ok(await request(page,'issues','POST',{projectId:shop.id,issueTypeId:epicType.issueTypeId,summary:tag+' Epic',priority:'MEDIUM'}));
+    for(let n=1;n<=3;n++)created.push(ok(await request(page,'issues','POST',{projectId:shop.id,issueTypeId:types[0].issueTypeId,
+      summary:tag+' Công việc '+n,priority:'MEDIUM',...(n===1&&{parentIssueId:epic.issueId})})));
     const sprint=ok(await request(page,'sprints','POST',{projectId:shop.id,sprintName:tag+' Sprint'}));
     for(const i of created.slice(0,2))ok(await request(page,`sprints/${sprint.sprintId}/issues/${i.issueId}`,'POST'));
+    ok(await request(page,`sprints/${sprint.sprintId}/issues/${epic.issueId}`,'POST'));
     await page.goto(base+`/app/projects/${shop.id}/board`);await page.getByRole('button',{name:'Tạo board',exact:true}).click();
     await page.getByRole('dialog').getByLabel(/^Tên board/).fill(tag+' Board');await page.getByRole('dialog').getByRole('button',{name:'Tạo board',exact:true}).click();
     await page.getByRole('dialog',{name:'Cấu hình board',exact:true}).waitFor();
@@ -63,6 +72,14 @@ async function setup(){
     await eventually(async()=>assert.equal(ok(await request(page,`boards/${board.boardId}`)).columns.find(c=>c.columnId===doingColumn.columnId).wipLimit,existingLoad+1));
     await config.getByRole('button',{name:'Đóng',exact:true}).last().click();await page.locator('article').first().waitFor();
     assert.equal(await page.locator('article').count(),2);assert.equal(await page.getByText(created[2].summary,{exact:true}).count(),0);
+    assert.equal(await page.getByRole('article',{name:'Card '+epic.issueKey,exact:true}).count(),0);
+    const badge=page.getByRole('button',{name:'Epic '+epic.issueKey+' '+epic.summary,exact:true});
+    await badge.click();
+    await page.getByRole('menuitem',{name:'Xem Epic',exact:true}).click();
+    const epicDetails=page.getByRole('dialog',{name:epic.issueKey,exact:true});
+    await epicDetails.waitFor();
+    await epicDetails.getByRole('button',{name:'Đóng',exact:true}).click();
+    assert.equal(await page.locator('article[aria-label="Card '+created[1].issueKey+'"]').getByRole('button',{name:/^Epic /}).count(),0);
     check('configure mappings, multiple statuses, WIP, add/delete column; board shows only selected sprint');
     // Workflow còn chờ mà background card refetch lỗi: không được autocommit bằng editable của render cũ.
     let workflowReached,releaseWorkflow;

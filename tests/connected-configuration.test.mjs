@@ -63,7 +63,7 @@ async function configurationHarness(run,{status=204,switchAfterWrite=false,activ
   Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:()=>null}});
   globalThis.fetch=async(url,init)=>{if(url.endsWith('/auth/me'))return Response.json({user:{id:identity}});writes++;if(switchAfterWrite)identity=9;return status>=400?Response.json({message:'rejected'},{status}):new Response(null,{status});};
   const qc=new QueryClient({defaultOptions:{queries:{retry:false,gcTime:Infinity}}}),key=['connected','project',8,2];
-  const context=()=>({user:{userId:identity},systemAdmin:true,projectPermissions:[]});
+  const context=()=>({user:{userId:identity},systemAdmin:false,projectPermissions:['VIEW_PROJECT'],canManageIssueTypes:true});
   qc.setQueryData(['connected','session'],{user:{userId:8}});qc.setQueryData(key,{context:context()});
   const observer=new QueryObserver(qc,{queryKey:key,staleTime:Infinity,queryFn:async()=>{reads++;if(activeError)throw new Error('active refetch failed');return {context:context()};}});
   const unsubscribe=observer.subscribe(()=>{});

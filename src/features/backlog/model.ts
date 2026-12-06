@@ -39,6 +39,7 @@ export function mapPlanningIssue(dto: IssueDto): PlanningIssue {
     assignee: dto.assigneeName ?? null,
     assigneeId: dto.assigneeId ?? null,
     version: dto.version ?? null,
+    parentIssueId: dto.parentIssueId ?? null,
   };
 }
 
@@ -54,7 +55,59 @@ export type IssueDto = {
   assigneeName?: string | null;
   assigneeId?: number | null;
   version?: number | null;
+  parentIssueId?: number | null;
 };
+
+type IssueTreeRow<T> = { issue: T; depth: number; hasChildren: boolean };
+
+/** Giữ thứ tự trong từng cấp và giữ các công việc có cha nằm ngoài danh sách. */
+export function issueHierarchy<T extends { parentIssueId?: number | null }>(
+  issues: readonly T[], idOf: (issue: T) => number,
+) {
+  const ids = new Set(issues.map(idOf));
+  const children = new Map<number, T[]>();
+  const roots: T[] = [];
+  for (const issue of issues) {
+    const parentId = issue.parentIssueId;
+    if (parentId == null || !ids.has(parentId)) {
+      roots.push(issue);
+      continue;
+    }
+    const siblings = children.get(parentId) ?? [];
+    siblings.push(issue);
+    children.set(parentId, siblings);
+  }
+  const rows: IssueTreeRow<T>[] = [];
+  const seen = new Set<number>();
+  for (const root of [...roots, ...issues]) {
+    if (seen.has(idOf(root))) continue;
+    const pending = [{ issue: root, depth: 0 }];
+    while (pending.length) {
+      const row = pending.pop()!;
+      const id = idOf(row.issue);
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const descendants = children.get(id) ?? [];
+      rows.push({ ...row, hasChildren: descendants.length > 0 });
+      for (let i = descendants.length - 1; i >= 0; i--) {
+        pending.push({ issue: descendants[i], depth: row.depth + 1 });
+      }
+    }
+  }
+  return rows;
+}
+
+/** Khi thu gọn một cha, ẩn tất cả cấp con của cha đó nhưng giữ nguyên cây và thứ tự lưu. */
+export function visibleIssueRows<T>(
+  rows: readonly IssueTreeRow<T>[], expanded: ReadonlySet<number>, idOf: (issue: T) => number,
+) {
+  let collapsedDepth = Infinity;
+  return rows.filter(({ issue, depth, hasChildren }) => {
+    if (depth > collapsedDepth) return false;
+    collapsedDepth = hasChildren && !expanded.has(idOf(issue)) ? depth : Infinity;
+    return true;
+  });
+}
 
 /** Chỉ đổi thứ tự của một nhóm trên bản sao; không sửa cache cũ để có thể rollback khi HTTP lỗi. */
 export function orderedPlanning(data: PlanningData, group: number | null, ids: number[]): PlanningData {

@@ -5,6 +5,7 @@ import { backendRoute } from '../src/features/connected/server.ts';
 const origin = 'http://localhost:3127';
 const base = 'projects/10/members';
 const search = base + '/candidates/search';
+const suggest = base + '/candidates/suggest';
 const cookie = 'jira_access=access-for-test';
 
 const call = (path, method = 'GET', body, requestOrigin = origin) => backendRoute(new Request(origin + '/api/backend/' + path, {
@@ -15,6 +16,7 @@ test('member BFF forwards exact methods, minimal bodies and empty write response
   const cases = [
     { path: 'user-role', method: 'GET', payload: undefined, status: 200, json: [{ role: 7, roleName: 'DEVELOPER' }] },
     { path: search, method: 'POST', payload: { email: 'known@example.test' }, status: 200, json: [] },
+    { path: suggest, method: 'POST', payload: { prefix: 'known' }, status: 200, json: [{ email: 'known@example.test', fullName: 'Known' }] },
     { path: base, method: 'POST', payload: { userId: 2, roleId: 7 }, status: 202, json: { state: 'PENDING' } },
     { path: base + '/2/role', method: 'PUT', payload: { roleId: 8 }, status: 204 },
     { path: base + '/2', method: 'DELETE', payload: undefined, status: 200 },
@@ -44,6 +46,9 @@ test('member BFF rejects extra parameters, bad IDs and cross-origin requests bef
   assert.equal((await call(search, 'POST', { email: 'known@example.test' }, 'https://other.invalid')).status, 403);
   assert.equal((await call(search + '?email=known@example.test', 'POST', { email: 'known@example.test' })).status, 400);
   assert.equal((await call(search, 'POST', { email: 'known' })).status, 400);
+  assert.equal((await call(suggest, 'POST', { prefix: 'kn' })).status, 400);
+  assert.equal((await call(suggest, 'POST', { prefix: 'known', limit: 1000 })).status, 400);
+  assert.equal((await call(suggest, 'POST', { prefix: 'known' }, 'https://other.invalid')).status, 403);
   assert.equal((await call(base, 'POST', { userId: 2, roleId: 7, actorId: 1 })).status, 400);
   assert.equal((await call(base + '/2/role', 'PUT', { roleId: 0 })).status, 400);
   assert.equal((await call(base + '/2147483648', 'DELETE')).status, 400);

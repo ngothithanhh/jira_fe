@@ -42,6 +42,6 @@ export const stateLabel: Record<InviteState, string> = {
 };
 
 export const deliveryLabel: Record<string, string> = {
-  QUEUED: 'Đang chờ gửi', SENDING: 'Đang gửi', RETRY_WAIT: 'Chờ thử lại', PROVIDER_ACCEPTED: 'Brevo đã nhận yêu cầu',
+  QUEUED: 'Đang chờ gửi', SENDING: 'Đang gửi', RETRY_WAIT: 'Chờ thử lại',
   UNKNOWN: 'Chưa rõ kết quả gửi', FAILED: 'Gửi thất bại', SUPERSEDED: 'Đã thay thế',
 };
