@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server.js';
+import { isIP } from 'node:net';
 import { challengeId, otpCode, proofToken, verificationView, type VerificationRoute } from './contract.ts';
 
 const NO_STORE = { 'Cache-Control': 'no-store, private', Vary: 'Cookie' };
@@ -88,6 +89,13 @@ export async function verificationBackend(request: Request, route: VerificationR
   const start = route === 'auth/register' || route === 'account/email-verification/request';
   const verify = route.endsWith('/verify');
   const headers = new Headers();
+  // Chỉ tin IP khi deploy sau Nginx riêng: Nginx ghi đè header bằng IP kết nối thật.
+  // Một IP hợp lệ được chuyển sang BE để giới hạn OTP không gộp mọi người vào IP của BFF.
+  const clientIp = request.headers.get('x-forwarded-for')?.trim();
+  if (process.env.TRUST_PROXY_HEADERS === 'true' && clientIp && isIP(clientIp)) {
+    headers.set('X-Forwarded-For', clientIp);
+    headers.set('X-Forwarded-Proto', new URL(process.env.APP_ORIGIN || request.url).protocol.slice(0, -1));
+  }
   if (account) headers.set('Authorization', 'Bearer ' + options.access);
   let body: string | undefined;
   let id: string | undefined;

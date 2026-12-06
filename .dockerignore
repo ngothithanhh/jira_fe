@@ -1,0 +1,11 @@
+.git
+node_modules
+.next*
+next-env.d.ts
+*.tsbuildinfo
+.env*
+*.log
+*.pem
+*.key
+outputs
+tests

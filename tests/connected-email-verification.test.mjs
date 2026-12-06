@@ -27,6 +27,29 @@ async function upstream(t, handle, run) {
   await run();
 }
 
+test('OTP forwards one validated IP only behind the explicitly trusted deployment proxy', async (t) => {
+  const saved = process.env.TRUST_PROXY_HEADERS;
+  let expected = null;
+  t.mock.method(globalThis, 'fetch', async (_url, init) => {
+    assert.equal(init.headers.get('X-Forwarded-For'), expected);
+    return Response.json(pending, { status: 202 });
+  });
+  const register = (ip) => route('auth/register', { method: 'POST', headers: { 'x-forwarded-for': ip },
+    body: { email: 'u@example.test', password: 'valid-password', userName: 'user', fullName: 'User' } });
+  try {
+    delete process.env.TRUST_PROXY_HEADERS;
+    assert.equal((await register('203.0.113.10')).status, 202);
+    process.env.TRUST_PROXY_HEADERS = 'true'; expected = '203.0.113.10';
+    assert.equal((await register(expected)).status, 202);
+    expected = null;
+    for (const ip of ['203.0.113.10, 127.0.0.1', 'not-an-ip']) assert.equal((await register(ip)).status, 202);
+    expected = '2001:db8::1'; assert.equal((await register(expected)).status, 202);
+  } finally {
+    if (saved === undefined) delete process.env.TRUST_PROXY_HEADERS;
+    else process.env.TRUST_PROXY_HEADERS = saved;
+  }
+});
+
 test('register preserves 202 and sets proof-only cookies without returning proof to JS', async (t) => {
   await upstream(t, async (url, init) => {
     assert.match(url, /\/auth\/register$/);
