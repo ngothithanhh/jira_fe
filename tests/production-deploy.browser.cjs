@@ -56,7 +56,11 @@ try{
  ok(await api(page,'admin/overview'));ok(await api(page,'admin/audit-logs'));ok(await api(page,`projects/${shop.projectId}/audit-logs`));ok(await api(page,'admin/role-permissions'));pass('admin overview, scoped/global audit and permission matrix API');
  const outsiderContext=await browser.newContext();const outsider=await outsiderContext.newPage();await login(outsider,'outsider');const visible=ok(await api(outsider,'projects/getList'));assert.equal(visible.length,1);assert.equal(visible[0].projectKey,'TEAM');assert.equal((await api(outsider,'projects/'+shop.projectId)).status,403);assert.equal((await api(outsider,'admin/overview')).status,403);await outsiderContext.close();pass('ordinary user cannot read another project or system administration');
  const developerContext=await browser.newContext();const developer=await developerContext.newPage();await login(developer,'dev');assert.ok(ok(await api(developer,'notifications/unread-count')).count>0);await developerContext.close();pass('developer receives real issue-assignment notifications');
- assert.equal((await api(page,'auth/refresh','POST',{})).status,200);ok(await api(page,'auth/me'));ok(await api(page,'auth/logout','POST',{}));assert.equal((await api(page,'auth/me')).status,401);pass('refresh rotation and logout work behind HTTPS proxy');
+ const refreshBefore=(await context.cookies()).find(c=>c.name==='jira_refresh')?.value;
+ assert.equal((await api(page,'auth/refresh','POST',{})).status,200);
+ const refreshAfter=(await context.cookies()).find(c=>c.name==='jira_refresh')?.value;
+ assert.ok(refreshBefore&&refreshAfter&&refreshBefore!==refreshAfter,'Refresh cookie must rotate');
+ ok(await api(page,'auth/me'));ok(await api(page,'auth/logout','POST',{}));assert.equal((await api(page,'auth/me')).status,401);pass('refresh rotation and logout work behind HTTPS proxy');
  assert.deepEqual(errors,[]);pass('no uncaught page errors');
  fs.writeFileSync(path.join(output,'results.json'),JSON.stringify({origin,passed:checks,errors},null,2));
 }catch(e){await page.screenshot({path:path.join(output,'failure.png'),fullPage:true}).catch(()=>{});console.error(e.message);process.exitCode=1;}
