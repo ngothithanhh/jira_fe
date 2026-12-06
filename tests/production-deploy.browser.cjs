@@ -14,15 +14,28 @@ async function api(page,route,method='GET',body){return page.evaluate(async({rou
 },{route,method,body});}
 const ok=r=>{assert.ok(r.status>=200&&r.status<300,'HTTP '+r.status);return r.data;};
 async function login(page,name){const user=fixture.users.find(u=>u.userName===name);await page.goto(origin+'/app/sign-in');await page.getByLabel(/^Email/).fill(user.email);await page.getByLabel(/^Mật khẩu/).fill(fixture.password);await page.getByRole('button',{name:'Đăng nhập',exact:true}).click();await page.waitForURL('**/app/projects');await page.getByRole('heading',{name:'Dự án',exact:true}).waitFor();}
+// Khi test lỗi giữa chừng, chỉ xóa tài nguyên con và đúng issue mang tên test vừa tạo.
+async function cleanup(page,issue){
+ const current=ok(await api(page,'issues/'+issue.issueId));assert.equal(current.projectId,shop.projectId);assert.ok(current.summary.startsWith('DEPLOY CHECK '));
+ for(const a of ok(await api(page,`issues/${issue.issueId}/attachments`)))ok(await api(page,`issues/${issue.issueId}/attachments/${a.attachmentId}`,'DELETE'));
+ for(const c of ok(await api(page,`issues/${issue.issueId}/comments`)))ok(await api(page,`issues/${issue.issueId}/comments/${c.commentId}?expectedVersion=${c.version}`,'DELETE'));
+ ok(await api(page,`issues/${issue.issueId}?expectedVersion=${current.version}`,'DELETE'));
+}
 (async()=>{const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH,args:resolveIp?['--host-resolver-rules=MAP scrum.vteach.site '+resolveIp]:[]});const context=await browser.newContext({viewport:{width:1440,height:1000}});let page=await context.newPage(),created;
 page.on('pageerror',e=>errors.push(e.message));
 try{
  await login(page,'admin');assert.equal(ok(await api(page,'projects/getList')).length,2);
- const cookies=await context.cookies();assert.ok(cookies.filter(c=>/^jira_(access|refresh)$/.test(c.name)).every(c=>c.secure&&c.httpOnly));pass('real HTTPS login and Secure/HttpOnly cookies; two seeded projects');
+ const cookies=await context.cookies(),sessionCookies=cookies.filter(c=>/^jira_(access|refresh)$/.test(c.name));assert.equal(sessionCookies.length,2);assert.ok(sessionCookies.every(c=>c.secure&&c.httpOnly));pass('real HTTPS login and Secure/HttpOnly cookies; two seeded projects');
  await page.screenshot({path:path.join(output,'projects.png'),fullPage:true});
  // DNS mới có thể còn negative cache local; chỉ ghim IP đích, vẫn kiểm TLS/SNI đúng domain.
  const rejected=await new Promise((resolve,reject)=>{const r=https.request({hostname:resolveIp||'scrum.vteach.site',servername:'scrum.vteach.site',method:'POST',path:'/api/backend/projects/create',headers:{Host:'scrum.vteach.site',Origin:'https://foreign.invalid',Cookie:cookies.map(c=>c.name+'='+c.value).join(';'),'Content-Type':'application/json'}},response=>{response.resume();response.on('end',()=>resolve(response.statusCode));});r.on('error',reject);r.end(JSON.stringify({projectName:'Rejected',projectKey:'REJECT'}));});
  assert.equal(rejected,403);pass('BFF rejects foreign Origin');
+ // Proof ngẫu nhiên không thuộc challenge nào: chỉ kiểm đường IP, không tạo tài khoản hoặc gửi email.
+ const ipContext=await browser.newContext();const ipPage=await ipContext.newPage();
+ await ipContext.addCookies([{name:'jira_registration_active',value:'87654321-5678-1234-8765-123456789abc',domain:'scrum.vteach.site',path:'/api/backend/auth/registration',secure:true,httpOnly:true},
+ {name:'jira_registration_active_87654321-5678-1234-8765-123456789abc',value:'x'.repeat(43),domain:'scrum.vteach.site',path:'/api/backend/auth/registration',secure:true,httpOnly:true}]);
+ await ipPage.goto(origin+'/app/sign-in');const invalid=await ipPage.evaluate(async()=>{const r=await fetch('/api/backend/auth/registration/verify',{method:'POST',headers:{'Content-Type':'application/json','X-Forwarded-For':'203.0.113.10'},body:JSON.stringify({challengeId:'87654321-5678-1234-8765-123456789abc',code:'000000'})});return {status:r.status,body:await r.json()};});
+ assert.equal(invalid.body.code,'INVALID_PROOF');await ipContext.close();pass('verification rejects random proof and exercises trusted client-IP chain without sending mail');
  await page.goto(origin+`/app/projects/${shop.projectId}/issues`);await page.getByRole('heading',{name:'Công việc',exact:true}).waitFor();
  const types=ok(await api(page,`projects/${shop.projectId}/issue-types`));assert.equal(types.length,3);
  await page.getByRole('button',{name:'Tạo công việc',exact:true}).click();const modal=page.getByRole('dialog',{name:'Tạo công việc',exact:true});
@@ -47,4 +60,7 @@ try{
  assert.deepEqual(errors,[]);pass('no uncaught page errors');
  fs.writeFileSync(path.join(output,'results.json'),JSON.stringify({origin,passed:checks,errors},null,2));
 }catch(e){await page.screenshot({path:path.join(output,'failure.png'),fullPage:true}).catch(()=>{});console.error(e.message);process.exitCode=1;}
-finally{await browser.close();}})();
+finally{
+ if(created){try{await login(page,'admin');await cleanup(page,created);console.log('PASS cleaned temporary issue after failed assertion');}
+ catch(e){fs.writeFileSync(path.join(output,'cleanup-pending.json'),JSON.stringify({issueId:created.issueId,projectId:shop.projectId}));console.error('Cleanup pending: '+e.message);process.exitCode=1;}}
+ await browser.close();}})();
