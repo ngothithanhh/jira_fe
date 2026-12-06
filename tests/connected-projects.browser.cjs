@@ -159,7 +159,18 @@ async function login(page, user) {
     await modal.getByRole('button', { name: 'Tạo dự án', exact: true }).click();
     await reached;
     const otherTab = await context.newPage();
-    await login(otherTab, credentials.users.find((u) => u.role === 'DEVELOPER'));
+    // GET đang giữ khóa phiên: đổi cookie qua BFF như các test sprint/board để không tự chờ khóa vô hạn.
+    const developer = credentials.users.find((u) => u.role === 'DEVELOPER');
+    const switched = await otherTab.request.post(base + '/api/backend/auth/login', {
+      data: { email: developer.email, password: credentials.password }, headers: { Origin: base },
+    });
+    assert.equal(switched.status(), 200);
+    await otherTab.goto(base + '/app/sign-in');
+    await otherTab.evaluate(() => {
+      const channel = new BroadcastChannel('jira-connected-session');
+      channel.postMessage({ type: 'changed', source: 'project-test' });
+      channel.close();
+    });
     releaseList();
     await page.unroute('**/api/backend/projects/getList');
     try { await page.getByRole('button', { name: 'Dạng thẻ', exact: true }).waitFor(); }

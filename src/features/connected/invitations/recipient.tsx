@@ -102,12 +102,10 @@ function RecipientDetail({ actor, id, fromEmail, revision }: { actor: number; id
   const base = ACCOUNT_INVITES + '/' + id;
   const query = fromEmail ? '?link=true' : '';
   const preview = useInvitationRead<Invitation>(actor, 'recipient', base + query, true, revision);
-  const verify = useInvitationRead<{ state: string }>(actor, 'recipient', 'account/email-verification/status', preview.data?.state === 'PENDING');
   const write = useInvitationWrite(actor, 'recipient');
   const [confirmDecline, setConfirmDecline] = useState(false);
   const [result, setResult] = useState<Invitation | undefined>();
   const invitation = result ?? preview.data;
-  const verifyUrl = '/app/account?returnTo=' + encodeURIComponent(invitePath(id, fromEmail));
   return <Card>
     {preview.isPending && <p role="status">Đang tải lời mời…</p>}
     {preview.isError && <InlineAlert tone="error">{preview.error.message}</InlineAlert>}
@@ -120,10 +118,7 @@ function RecipientDetail({ actor, id, fromEmail, revision }: { actor: number; id
       {invitation.state === 'PENDING' && <time dateTime={invitation.expiresAt}>Hết hạn {new Date(invitation.expiresAt).toLocaleString('vi-VN')}</time>}
       {write.error && <InlineAlert tone="error">{write.error}</InlineAlert>}
       {write.uncertain && <Btn onClick={() => window.location.reload()}>Tải lại lời mời</Btn>}
-      {invitation.state === 'PENDING' && verify.isError && <InlineAlert tone="error">{verify.error.message} <Btn onClick={() => void verify.refetch()}>Thử lại</Btn></InlineAlert>}
-      {invitation.state === 'PENDING' && verify.data?.state !== 'VERIFIED' && verify.isSuccess &&
-        <Link className="block text-[#0052cc]" href={verifyUrl}>Xác minh email trong Tài khoản</Link>}
-      {invitation.state === 'PENDING' && verify.data?.state === 'VERIFIED' && <div className="flex flex-wrap gap-2">
+      {invitation.state === 'PENDING' && <div className="flex flex-wrap gap-2">
         <Btn variant="primary" disabled={write.busy || write.uncertain} onClick={() => void write.submit<Invitation>(base + '/accept' + query,
           undefined, setResult)}>Chấp nhận</Btn>
         <Btn disabled={write.busy || write.uncertain} onClick={() => {

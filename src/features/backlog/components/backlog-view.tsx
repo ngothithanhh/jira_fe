@@ -8,6 +8,7 @@ import {
   CalendarDays,
   ChevronDown,
   ChevronRight,
+  CornerDownRight,
   Equal,
   GripVertical,
   ListFilter,
@@ -36,6 +37,8 @@ import {
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
 import { Person, Status, IssueType, IssueDetails, primaryAction, secondaryAction, done } from './planning-parts';
+import { issueHierarchy, visibleIssueRows } from '../model';
+import { IssueChildrenToggle } from './issue-children-toggle';
 import type { PlanningActions, PlanningData, PlanningIssue, PlanningSprint } from '../types';
 
 const fieldClass =
@@ -57,6 +60,7 @@ export function BacklogView({
   busy = false,
   permissions = { create: true, edit: true, sprint: true, rank: true },
   onOpenIssue,
+  onCreateIssue,
   notify = true,
   writeDisabled = false,
   onManageSprint,
@@ -66,6 +70,7 @@ export function BacklogView({
   busy?: boolean;
   permissions?: { create: boolean; edit: boolean; sprint: boolean; rank: boolean };
   onOpenIssue?: (id: number) => void;
+  onCreateIssue?: () => void;
   notify?: boolean;
   writeDisabled?: boolean;
   onManageSprint?: (sprintId: number, operation: 'edit' | 'delete') => void;
@@ -74,10 +79,12 @@ export function BacklogView({
   const [person, setPerson] = useState('');
   const [unfinishedOnly, setUnfinishedOnly] = useState(false);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const [expandedIssues, setExpandedIssues] = useState<Set<number>>(new Set());
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [dialog, setDialog] = useState<'issue' | 'sprint' | null>(null);
   const [complete, setComplete] = useState<PlanningSprint | null>(null);
   const allIssues = [...data.sprints.flatMap((sprint) => sprint.issues), ...data.backlog];
+  const issueKeys = new Map(allIssues.map((issue) => [issue.id, issue.key]));
   const selected = allIssues.find((issue) => issue.id === selectedId);
   const people = useMemo(
     () =>
@@ -99,7 +106,13 @@ export function BacklogView({
       sprint,
     })),
     { id: null, name: 'Backlog', issues: data.backlog, sprint: null },
-  ];
+  ].map((group) => {
+    const rows = issueHierarchy(group.issues, (issue) => issue.id);
+    const shown = filtered ? rows.filter(({ issue }) => visible(issue)) : visibleIssueRows(rows, expandedIssues, (issue) => issue.id);
+    return { ...group, rows, shown };
+  });
+  const createIssue = actions.createIssue;
+  const openCreateIssue = onCreateIssue ?? (() => setDialog('issue'));
   // Controller chịu trách nhiệm rollback/refetch; view chỉ hiện lỗi để không báo thành công khi mutation thất bại.
   async function execute(action: () => Promise<void>, message?: string) {
     if (writeDisabled) return false;
@@ -119,6 +132,13 @@ export function BacklogView({
       return next;
     });
   }
+  function toggleIssue(id: number) {
+    setExpandedIssues((previous) => {
+      const next = new Set(previous);
+      next.has(id) ? next.delete(id) : next.add(id);
+      return next;
+    });
+  }
   // Reorder chỉ dùng danh sách đầy đủ; khi lọc, thao tác kéo bị tắt để không vô tình gửi scope thiếu.
   async function dragEnd(result: DropResult) {
     if (!result.destination || filtered || busy) return;
@@ -131,9 +151,16 @@ export function BacklogView({
     }
     if (result.source.index === result.destination.index) return;
     if (from === null ? !permissions.rank : !permissions.sprint) return;
-    const ids = [...(groups.find((group) => group.id === from)?.issues ?? [])].map((issue) => issue.id);
-    const [id] = ids.splice(result.source.index, 1);
-    ids.splice(result.destination.index, 0, id);
+    const group = groups.find((entry) => entry.id === from);
+    const target = group?.shown[result.destination.index]?.issue.id;
+    if (!group || target === undefined || group.shown[result.source.index]?.issue.id !== Number(result.draggableId)) return;
+    const reordered = group.rows.map(({ issue }) => issue);
+    const sourceIndex = reordered.findIndex((issue) => issue.id === Number(result.draggableId));
+    const targetIndex = reordered.findIndex((issue) => issue.id === target);
+    const [moved] = reordered.splice(sourceIndex, 1);
+    reordered.splice(targetIndex, 0, moved);
+    const ids = issueHierarchy(reordered, (issue) => issue.id).map(({ issue }) => issue.id);
+    if (ids.every((id, index) => id === group.rows[index].issue.id)) return;
     await execute(() => actions.reorder(from, ids));
   }
   return (
@@ -145,8 +172,8 @@ export function BacklogView({
           <Button
             className={primaryAction}
             size="sm"
-            onClick={() => setDialog('issue')}
-            disabled={busy || !permissions.create || !data.issueTypes.length}
+            onClick={openCreateIssue}
+            disabled={busy || !permissions.create || !data.issueTypes.length || (!onCreateIssue && !createIssue)}
           >
             <Plus /> Tạo công việc
           </Button>
@@ -233,7 +260,7 @@ export function BacklogView({
           {groups.map((group) => {
             const key = groupKey(group.id),
               closed = collapsed.has(key),
-              shown = group.issues.filter(visible);
+              shown = group.shown;
             const sprint = group.sprint,
               completed = group.issues.filter(done).length;
             return (
@@ -329,7 +356,7 @@ export function BacklogView({
                           )}
                         >
                           {/* Handle là button để dùng được bàn phím; cho phép dnd nhận sự kiện từ đúng button handle này. */}
-                          {shown.map((issue, index) => (
+                          {shown.map(({ issue, depth, hasChildren }, index) => (
                             <Draggable
                               key={issue.id}
                               draggableId={String(issue.id)}
@@ -341,6 +368,7 @@ export function BacklogView({
                                 <div
                                   ref={drag.innerRef}
                                   {...drag.draggableProps}
+                                  style={depth ? { ...drag.draggableProps.style, paddingInlineStart: 8 + Math.min(depth, 4) * 16 } : drag.draggableProps.style}
                                   className={cn(
                                     'group flex min-h-[44px] items-center gap-2 border-b border-[#ebecf0] bg-white px-1.5 sm:min-h-[36px] sm:gap-2.5 sm:px-2',
                                     dragSnapshot.isDragging
@@ -361,6 +389,14 @@ export function BacklogView({
                                   >
                                     <GripVertical size={14} />
                                   </button>
+                                  <span className="grid size-6 shrink-0 place-items-center text-[#6b778c]"
+                                    title={issue.parentIssueId == null ? undefined : issueKeys.has(issue.parentIssueId)
+                                      ? 'Công việc con của ' + issueKeys.get(issue.parentIssueId) : 'Công việc con'}>
+                                    {hasChildren && !filtered
+                                      ? <IssueChildrenToggle issueKey={issue.key} expanded={expandedIssues.has(issue.id)}
+                                          toggle={() => toggleIssue(issue.id)} />
+                                      : issue.parentIssueId != null && <CornerDownRight size={14} aria-hidden />}
+                                  </span>
                                   <IssueType type={issue.type} />
                                   <button
                                     className="min-w-0 flex-1 text-left sm:flex sm:items-center sm:gap-3"
@@ -474,9 +510,9 @@ export function BacklogView({
                     </Droppable>
                     {group.id === null && (
                       <button
-                        disabled={busy || !permissions.create || !data.issueTypes.length}
+                        disabled={busy || !permissions.create || !data.issueTypes.length || (!onCreateIssue && !createIssue)}
                         className="flex w-full items-center gap-2 px-8 pb-3 pt-1 text-[13px] text-[#6b778c] hover:text-[#0052cc] disabled:opacity-40"
-                        onClick={() => setDialog('issue')}
+                        onClick={openCreateIssue}
                       >
                         <Plus size={15} /> Tạo công việc
                       </button>
@@ -551,9 +587,9 @@ export function BacklogView({
                           }),
                         'Đã tạo sprint',
                       )
-                    : await execute(
+                    : !!createIssue && await execute(
                         () =>
-                          actions.createIssue({
+                          createIssue({
                             title: String(form.get('name')),
                             typeId: Number(form.get('typeId')),
                             priority: String(form.get('priority')),

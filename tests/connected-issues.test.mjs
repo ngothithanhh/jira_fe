@@ -16,9 +16,10 @@ test('search giữ trang 0, escape keyword và không gửi assigneeId khi unass
 });
 
 test('mapper dùng category DB dù tên DONE tùy chỉnh; null user/version không thành ID0', () => {
-  const issue = {issueId:14,issueKey:'SHOP-25',projectId:6,summary:'Test',statusId:9,statusName:'Đã nghiệm thu',assigneeId:null,assigneeName:null,version:null,storyPoints:0};
+  const issue = {issueId:14,issueKey:'SHOP-25',projectId:6,summary:'Test',statusId:9,statusName:'Đã nghiệm thu',assigneeId:null,assigneeName:null,version:null,storyPoints:0,parentIssueId:6};
   const mapped = planningIssue(issue,[{statusId:9,statusName:'Đã nghiệm thu',statusCategory:'DONE'}]);
   assert.equal(mapped.statusCategory,'DONE'); assert.equal(mapped.assigneeId,null); assert.equal(mapped.version,null);
+  assert.equal(mapped.parentIssueId,6);
   assert.throws(() => planningIssue(issue,[]),/cấu hình/);
   assert.throws(() => assertProject(issue,7),/không thuộc/);
 });
@@ -56,6 +57,21 @@ test('body không chuyển reporter/actor/version từ browser, kiểm integer v
   assert.throws(() => issueBody('order',{issueIds:[0]}));
   assert.equal(issueBody('order',{issueIds:[]}),'{"issueIds":[]}');
   assert.throws(() => issueBody('sprint',{projectId:2,sprintName:'Sprint',startDate:'2026-11-12T00:00:00',endDate:'2026-11-11T00:00:00'}));
+});
+
+test('issue rejects unsupported schedule instead of silently losing dates', () => {
+  const content = { summary: 'Lập kế hoạch', priority: 'MEDIUM' };
+  const schedule = { startDate: '2026-12-06', endDate: '2026-12-10' };
+  assert.throws(() => issueBody('create', { ...content, projectId: 2, issueTypeId: 5, schedule }), /chưa hỗ trợ/);
+  assert.throws(() => issueBody('edit', { ...content, schedule }), /chưa hỗ trợ/);
+});
+
+test('issue edit forwards metadata only; assignment and status use dedicated APIs', () => {
+  assert.deepEqual(JSON.parse(issueBody('edit', { description: '', actorId: 3 })), { description: '' });
+  for (const body of [{ assigneeId: null }, { assigneeId: 42 }, { statusId: 12 }])
+    assert.throws(() => issueBody('edit', body), /API phân công/);
+  assert.throws(() => issueBody('edit', { summary: ' ' }), /summary/);
+  assert.throws(() => issueBody('edit', {}), /Chưa có thay đổi/);
 });
 
 test('BFF bảo vệ Origin/Bearer và chuyển đúng hợp đồng issue, không tự retry', async () => {

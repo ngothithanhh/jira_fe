@@ -62,15 +62,24 @@ export function issueBody(kind: Kind, input: unknown): string | undefined {
     out[key] = key === 'summary' || key === 'sprintName' ? v.trim() : v;
   };
   if (kind === 'create' || kind === 'edit') {
-    text('summary',255,true); text('description',255); text('priority',50,true);
-    if (!priorities.includes(value.priority as typeof priorities[number])) throw new Error('Mức ưu tiên không hợp lệ.');
+    text('summary',255,kind === 'create' || value.summary !== undefined);
+    text('description',255);
+    text('priority',50,kind === 'create' || value.priority !== undefined);
+    if (value.priority !== undefined && !priorities.includes(value.priority as typeof priorities[number])) throw new Error('Mức ưu tiên không hợp lệ.');
+    // BE chưa lưu lịch thực hiện issue; chặn thay vì trả thành công nhưng mất dữ liệu.
+    if (value.schedule !== undefined) throw new Error('API chưa hỗ trợ ngày thực hiện công việc.');
     if (kind === 'create') {
       if (!id(value.projectId) || !id(value.issueTypeId) || value.parentIssueId != null && !id(value.parentIssueId)) throw new Error('ID dự án/loại/cha không hợp lệ.');
       out.projectId = value.projectId; out.issueTypeId = value.issueTypeId;
       if (value.parentIssueId != null) out.parentIssueId = value.parentIssueId;
-    } else if (value.storyPoints !== undefined) {
-      if (typeof value.storyPoints !== 'number' || !Number.isInteger(value.storyPoints) || value.storyPoints < 0 || value.storyPoints > 2147483647) throw new Error('Story points không hợp lệ.');
-      out.storyPoints = value.storyPoints;
+    } else {
+      if (value.storyPoints !== undefined) {
+        if (typeof value.storyPoints !== 'number' || !Number.isInteger(value.storyPoints) || value.storyPoints < 0 || value.storyPoints > 2147483647) throw new Error('Story points không hợp lệ.');
+        out.storyPoints = value.storyPoints;
+      }
+      // Phân công và trạng thái có API riêng để BE kiểm thành viên, workflow và WIP.
+      if (value.assigneeId !== undefined || value.statusId !== undefined) throw new Error('Dùng API phân công hoặc trạng thái riêng.');
+      if (!Object.keys(out).length) throw new Error('Chưa có thay đổi để lưu.');
     }
   } else if (kind === 'order') {
     if (!Array.isArray(value.issueIds) || value.issueIds.some((v) => !id(v)) || new Set(value.issueIds).size !== value.issueIds.length) throw new Error('Danh sách sắp xếp không hợp lệ.');

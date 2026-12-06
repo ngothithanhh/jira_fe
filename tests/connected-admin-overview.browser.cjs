@@ -32,14 +32,21 @@ async function respondOnce(page, status, json) {
 }
 
 async function checkFailureStates(page) {
-  await page.route(endpoint, async (route) => {
-    await page.getByText('Đang tải số liệu tổng quan…', { exact: true }).waitFor();
+  // Giữ lỗi đến khi đã quan sát UI; refetch do focus không được dùng response200 che mất nhánh cần kiểm.
+  let observedLoading = false;
+  const unavailable = async (route) => {
+    if (!observedLoading) {
+      observedLoading = true;
+      await page.getByText('Đang tải số liệu tổng quan…', { exact: true }).waitFor();
+    }
     await route.fulfill({ status: 503, json: { message: 'Dịch vụ tạm thời không khả dụng.' } });
-  }, { times: 1 });
+  };
+  await page.route(endpoint, unavailable);
   await page.reload();
   const alert = page.getByRole('alert').filter({ hasText: 'Dịch vụ tạm thời không khả dụng.' });
   await alert.waitFor();
   assert.equal(await counts(page).count(), 0);
+  await page.unroute(endpoint, unavailable);
   await alert.getByRole('button', { name: 'Thử lại' }).click();
   await verifyCounts(page);
 
@@ -160,7 +167,8 @@ async function main() {
         await viewer.getByText(denied, { exact: true }).waitFor();
         assert.equal(await counts(viewer).count(), 0);
         assert.equal(requests.length, 0);
-        assert.equal((await viewer.request.get(endpoint)).status(), 403);
+        // Browser gửi Secure cookie trên loopback HTTP; APIRequestContext có thể bỏ cookie và trả401 giả.
+        assert.equal(await viewer.evaluate(async (url) => (await fetch(url)).status, endpoint), 403);
       } finally {
         await regular.close();
       }
