@@ -1,10 +1,11 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { ListChecks, Plus, RefreshCw } from 'lucide-react';
+import { CornerDownRight, ListChecks, Plus, RefreshCw } from 'lucide-react';
 import { Btn, EmptyState, InlineAlert, PageHeading, Pagination, SelectInput, TextInput, Avatar, StatusLozenge } from '@/components/project-ui/kit';
 import { BacklogView } from '@/features/backlog/components/backlog-view';
-import { orderedPlanning } from '@/features/backlog/model';
+import { IssueChildrenToggle } from '@/features/backlog/components/issue-children-toggle';
+import { issueHierarchy, orderedPlanning, visibleIssueRows } from '@/features/backlog/model';
 import type { PlanningActions } from '@/features/backlog/types';
 import { projectIdFromRoute } from '../projects/model';
 import { useProjectMutationScope } from '../projects/queries';
@@ -30,6 +31,7 @@ function IssuesScreen({projectId}:{projectId:number}) {
   const [filters,setFilters] = useState<Filters>(initialFilters);
   const [keyword,setKeyword] = useState('');
   const [create,setCreate] = useState(false);
+  const [expandedIssues, setExpandedIssues] = useState<Set<number>>(new Set());
   const [selected,setSelected] = useState<number | null>(null);
   const refs = useIssueReferences(projectId);
   const issues = useIssueSearch(projectId,filters);
@@ -39,6 +41,17 @@ function IssuesScreen({projectId}:{projectId:number}) {
     if (issues.data && filters.page > 0 && filters.page >= issues.data.totalPages) setFilters((f) => ({...f,page:Math.max(0,issues.data!.totalPages-1)}));
   },[issues.data,filters.page]);
   const error = refs.error || issues.error;
+  const hierarchy = issueHierarchy(issues.data?.items ?? [], (issue) => issue.issueId);
+  const filtered = !!(filters.keyword.trim() || filters.statusId || filters.typeId || filters.assignee || filters.priority);
+  const rows = filtered ? hierarchy : visibleIssueRows(hierarchy, expandedIssues, (issue) => issue.issueId);
+  const issueKeys = new Map(issues.data?.items.map((issue) => [issue.issueId, issue.issueKey]));
+  function toggleIssue(id: number) {
+    setExpandedIssues((previous) => {
+      const next = new Set(previous);
+      next.has(id) ? next.delete(id) : next.add(id);
+      return next;
+    });
+  }
   return <>
     <PageHeading title="Công việc" description={project.data?.project.projectName} actions={<><Btn onClick={() => { void issues.refetch(); void refs.refetch(); }} disabled={issues.isFetching}><RefreshCw />Tải lại</Btn>{permitted('CREATE_ISSUE') && <Btn variant="primary" onClick={() => setCreate(true)}><Plus />Tạo công việc</Btn>}</>} />
     <div className="mb-5 grid gap-2 sm:grid-cols-2 xl:grid-cols-6">
@@ -53,7 +66,19 @@ function IssuesScreen({projectId}:{projectId:number}) {
       : issues.isPending || !refs.data ? <p role="status" className="py-10 text-sm text-[#6b778c]">Đang tải công việc…</p>
       : <>
         {!issues.data.items.length ? <EmptyState icon={<ListChecks />} title="Không có công việc" description="Thử đổi bộ lọc hoặc tạo công việc đầu tiên cho dự án." />
-          : <div className="overflow-x-auto rounded-[3px] border border-[#dfe1e6]"><table className="w-full min-w-[780px] text-left text-[13px]"><thead className="border-b bg-[#fafbfc] text-xs text-[#6b778c]"><tr>{['Mã','Tên công việc','Loại','Trạng thái','Người phụ trách','Ưu tiên','Điểm'].map((h) => <th key={h} className="px-3 py-3 font-semibold">{h}</th>)}</tr></thead><tbody>{issues.data.items.map((i) => <tr key={i.issueId} className="border-b last:border-0 hover:bg-[#f4f5f7]"><td className="whitespace-nowrap px-3 py-3"><button className="text-[#0052cc] hover:underline" onClick={() => setSelected(i.issueId)}>{i.issueKey}</button></td><td className="max-w-[380px] px-3 py-3"><button className="text-left hover:text-[#0052cc]" onClick={() => setSelected(i.issueId)}>{i.summary}</button></td><td className="px-3 py-3">{i.issueTypeName}</td><td className="px-3 py-3">{refs.data!.statuses.some((s) => s.statusId === i.statusId) ? <StatusLozenge name={i.statusName} category={refs.data!.statuses.find((s) => s.statusId === i.statusId)!.statusCategory} /> : i.statusName}</td><td className="px-3 py-3"><span className="flex items-center gap-2"><Avatar name={i.assigneeName} />{i.assigneeName || 'Chưa phân công'}</span></td><td className="px-3 py-3">{i.priority || '—'}</td><td className="px-3 py-3">{i.storyPoints}</td></tr>)}</tbody></table></div>}
+          : <div className="overflow-x-auto rounded-[3px] border border-[#dfe1e6]"><table className="w-full min-w-[780px] text-left text-[13px]"><thead className="border-b bg-[#fafbfc] text-xs text-[#6b778c]"><tr>{['Mã','Tên công việc','Loại','Trạng thái','Người phụ trách','Ưu tiên','Điểm'].map((h) => <th key={h} className="px-3 py-3 font-semibold">{h}</th>)}</tr></thead><tbody>{rows.map(({ issue: i, depth, hasChildren }) => <tr key={i.issueId} className="border-b last:border-0 hover:bg-[#f4f5f7]"><td className="whitespace-nowrap px-3 py-3"><button className="text-[#0052cc] hover:underline" onClick={() => setSelected(i.issueId)}>{i.issueKey}</button></td><td className="max-w-[380px] px-3 py-3">
+            <div className="flex items-center gap-2" style={{ marginInlineStart: Math.min(depth, 4) * 16 }}>
+              <span className="grid size-6 shrink-0 place-items-center text-[#6b778c]"
+                title={i.parentIssueId == null ? undefined : issueKeys.has(i.parentIssueId)
+                  ? 'Công việc con của ' + issueKeys.get(i.parentIssueId) : 'Công việc con'}>
+                {hasChildren && !filtered
+                  ? <IssueChildrenToggle issueKey={i.issueKey} expanded={expandedIssues.has(i.issueId)}
+                      toggle={() => toggleIssue(i.issueId)} />
+                  : i.parentIssueId != null && <CornerDownRight size={14} aria-hidden />}
+              </span>
+              <button className="text-left hover:text-[#0052cc]" onClick={() => setSelected(i.issueId)}>{i.summary}</button>
+            </div>
+          </td><td className="px-3 py-3">{i.issueTypeName}</td><td className="px-3 py-3">{refs.data!.statuses.some((s) => s.statusId === i.statusId) ? <StatusLozenge name={i.statusName} category={refs.data!.statuses.find((s) => s.statusId === i.statusId)!.statusCategory} /> : i.statusName}</td><td className="px-3 py-3"><span className="flex items-center gap-2"><Avatar name={i.assigneeName} />{i.assigneeName || 'Chưa phân công'}</span></td><td className="px-3 py-3">{i.priority || '—'}</td><td className="px-3 py-3">{i.storyPoints}</td></tr>)}</tbody></table></div>}
         <Pagination page={filters.page+1} totalPages={Math.max(1,issues.data.totalPages)} totalItems={issues.data.totalItems} size={filters.size} onPage={(p) => setFilters((f) => ({...f,page:p-1}))} onSize={(s) => change('size',s)} />
       </>}
     {create && <CreateIssue projectId={projectId} onClose={() => setCreate(false)} />}
@@ -68,6 +93,7 @@ function PlanningScreen({projectId}:{projectId:number}) {
   const planning = usePlanning(projectId);
   const write = useIssueWrite(projectId);
   const sprintWrite = useSprintWrite(actor, projectId);
+  const [create, setCreate] = useState(false);
   const [sprintDialog, setSprintDialog] = useState<SprintDialogSelection | null>(null);
   const [selected,setSelected] = useState<number | null>(null);
   const [localError,setLocalError] = useState('');
@@ -76,7 +102,6 @@ function PlanningScreen({projectId}:{projectId:number}) {
   const canEdit = permitted('EDIT_ISSUE');
   const requireRight = (allow:boolean) => { if (!allow) throw new Error('Bạn không có quyền thực hiện.'); };
   const actions: PlanningActions = {
-    createIssue: async (d) => { requireRight(permitted('CREATE_ISSUE')); await write.run('issues',{method:'POST',body:JSON.stringify({projectId,issueTypeId:d.typeId,summary:d.title,priority:d.priority})},'Đã tạo công việc'); },
     createSprint: async (d) => { requireRight(canSprint); await write.run('sprints',{method:'POST',body:JSON.stringify({projectId,sprintName:d.name,goal:d.goal,startDate:d.startDate ? `${d.startDate}T00:00:00` : null,endDate:d.endDate ? `${d.endDate}T00:00:00` : null})},'Đã tạo sprint'); },
     moveIssue: async (issueId,from,to) => {
       requireRight(canSprint); if (from === to) return;
@@ -124,8 +149,10 @@ function PlanningScreen({projectId}:{projectId:number}) {
     <div className="mb-3 flex justify-end"><Btn disabled={planning.isFetching || busy} onClick={() => { void refs.refetch(); void planning.refetch(); }}><RefreshCw />Tải lại</Btn></div>
     {(write.error || localError || sprintWrite.uncertain && !sprintDialog) && <div className="mb-4"><InlineAlert tone="error">{write.error || localError || sprintWrite.error || 'Chưa xác nhận được kết quả sửa hoặc xóa sprint. Hãy tải lại trang.'}</InlineAlert></div>}
     <BacklogView data={planning.data} actions={safeActions} busy={busy} writeDisabled={!!error} notify={false} onOpenIssue={setSelected}
+      onCreateIssue={() => setCreate(true)}
       onManageSprint={sprintWrite.uncertain ? undefined : openSprintDialog}
       permissions={{create:!error && permitted('CREATE_ISSUE'),edit:!error && canEdit,sprint:!error && canSprint,rank:!error && (canEdit || canSprint)}} />
+    {create && <CreateIssue projectId={projectId} onClose={() => setCreate(false)} blocked={readFailed || busy} />}
     {sprintDialog && <SprintDialog selection={sprintDialog} busy={busy} uncertain={sprintWrite.uncertain}
       blocked={readFailed || !canSprint || currentSprint?.state !== sprintDialog.sprint.state}
       error={sprintWrite.error} close={() => setSprintDialog(null)} retry={() => void sprintWrite.retry()}

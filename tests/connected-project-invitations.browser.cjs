@@ -45,7 +45,10 @@ async function mail() {
     const members = origin + '/app/projects/' + project + '/members';
     await owner.goto(members);
     await owner.getByRole('button', { name: 'Mời thành viên', exact: true }).click();
-    await owner.getByLabel('Email người nhận').fill(recipient);
+    const recipientEmail = owner.getByLabel('Email người nhận');
+    await recipientEmail.fill(recipient.slice(0, Math.max(3, recipient.indexOf('@'))));
+    await owner.getByRole('listbox', { name: 'Email gợi ý' }).getByRole('option').filter({ hasText: recipient }).click();
+    assert.equal(await recipientEmail.inputValue(), recipient);
     await owner.getByRole('button', { name: 'Gửi lời mời', exact: true }).dblclick();
     await owner.getByText(recipient, { exact: true }).waitFor();
     assert.equal(await owner.getByText(recipient, { exact: true }).count(), 1);

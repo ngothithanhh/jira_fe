@@ -9,7 +9,7 @@ Source giao diện đầy đủ và phần 1 nối backend nằm trên nhánh `f
 - [Plan tích hợp theo từng phần](docs/BACKEND_INTEGRATION_PLAN.md)
 - Backend tương ứng: [ngothithanhh/jira — feat/backend-integration](https://github.com/ngothithanhh/jira/tree/feat/backend-integration).
 
-Ứng dụng thật: `/app/sign-in`; preview fixture: `/ui-review/projects` (chỉ development). Git không chứa DB/credential cá nhân. Phần hướng dẫn Next.js gốc dưới đây là tham khảo; đọc các tài liệu trên để chạy đúng ứng dụng.
+Đường dẫn chính: `/app`; đăng nhập: `/app/sign-in`; preview fixture: `/ui-review/projects` (chỉ development). Git không chứa DB/credential cá nhân. Phần hướng dẫn Next.js gốc dưới đây là tham khảo; đọc các tài liệu trên để chạy đúng ứng dụng.
 
 ## Getting Started
 
@@ -25,7 +25,7 @@ pnpm dev
 bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Khi máy chủ dev sẵn sàng, lệnh trên tự mở [http://localhost:3000/app/](http://localhost:3000/app/) bằng trình duyệt mặc định. Đặt biến môi trường `BROWSER=none` để chạy mà không mở trình duyệt.
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 

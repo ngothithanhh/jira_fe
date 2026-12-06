@@ -18,7 +18,7 @@ async function latestCode(email) {
     if (codes.length) return codes.at(-1);
     await new Promise((resolve) => setTimeout(resolve, 150));
   }
-  throw new Error('Fake Brevo did not receive the verification mail');
+  throw new Error('Test mailbox did not receive the verification mail');
 }
 
 async function register(page, email, name) {
@@ -47,21 +47,34 @@ async function login(page, email) {
     a.on('pageerror', (error) => errors.push(error.message));
     const first = 'browser-first-e1@test.invalid';
     const second = 'browser-second-e1@test.invalid';
-    await a.goto(origin + '/app/sign-up');
+    const signUpQuery = '?returnTo=' + encodeURIComponent('/app/projects');
+    await a.goto(origin + '/sign-up' + signUpQuery);
+    assert.equal(a.url(), origin + '/app/sign-up' + signUpQuery);
     const created = await register(a, first, 'e1-first');
     assert.equal(created.status(), 202);
     const publicView = await created.json();
     assert.equal(publicView.deliveryState, 'QUEUED');
     assert.equal(publicView.proofToken, undefined);
-    await a.getByRole('heading', { name: 'Xác minh email' }).waitFor();
+    const registrationPopup = a.getByRole('dialog', { name: 'Xác minh email' });
+    await registrationPopup.getByLabel('Mã xác minh').waitFor();
+    await a.getByRole('heading', { name: 'Tạo tài khoản', includeHidden: true }).waitFor();
+    await a.waitForFunction(() => document.activeElement?.getAttribute('autocomplete') === 'one-time-code');
+    assert.equal(a.url(), origin + '/app/sign-up' + signUpQuery);
+    assert.equal(await a.evaluate(async (credentials) => {
+      const response = await fetch('/api/backend/auth/login', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(credentials),
+      });
+      return response.status;
+    }, { email: first, password }), 401);
     const cookies = await context.cookies();
     assert.ok(cookies.some((cookie) => cookie.name.startsWith('jira_registration_active_') && cookie.httpOnly
       && cookie.path === '/api/backend/auth/registration' && cookie.sameSite === 'Lax'));
     assert.ok(cookies.every((cookie) => !['jira_access', 'jira_refresh'].includes(cookie.name)));
     assert.equal(await a.evaluate(() => sessionStorage.getItem('jira-registration-challenge')), publicView.challengeId);
     await a.reload();
-    await a.getByLabel('Mã xác minh').waitFor();
+    await registrationPopup.getByLabel('Mã xác minh').waitFor();
     const firstCode = await latestCode(first);
+    await registrationPopup.getByText('Đã gửi mã xác minh', { exact: true }).waitFor();
 
     const b = await context.newPage();
     b.on('pageerror', (error) => errors.push(error.message));
@@ -86,17 +99,23 @@ async function login(page, email) {
     const badCode = code === '000000' ? '000001' : '000000';
     await b.getByLabel('Mã xác minh').fill(badCode);
     await b.getByRole('button', { name: 'Xác minh', exact: true }).click();
-    await b.getByText('Mã xác minh không đúng.', { exact: true }).waitFor();
+    await b.getByRole('dialog', { name: 'Xác minh email' }).getByText('Mã xác minh không đúng.', { exact: true }).waitFor();
     await b.getByLabel('Mã xác minh').fill(code);
     const verified = b.waitForResponse((r) => r.url().endsWith('/api/backend/auth/registration/verify'));
     await b.getByRole('button', { name: 'Xác minh', exact: true }).click();
     assert.equal((await verified).status(), 204);
     await b.waitForURL('**/app/sign-in?returnTo=*');
+    await b.getByText('Đăng ký thành công. Bạn có thể đăng nhập.', { exact: true }).waitFor();
     assert.ok((await context.cookies()).every((cookie) => !['jira_access', 'jira_refresh'].includes(cookie.name)));
     await login(b, second);
     await b.goto(origin + '/app/account');
-    await b.getByText('Email đã được xác minh.', { exact: true }).waitFor();
-    console.log('PASS browser: register, HttpOnly proof, F5 after lost result, stale tab, wrong OTP, verify and manual login');
+    await b.getByText('Hồ sơ cá nhân', { exact: true }).waitFor();
+    assert.equal(await b.getByText('Xác minh email', { exact: true }).count(), 0);
+    assert.equal(await b.evaluate(async () => {
+      const response = await fetch('/api/backend/account/email-verification/status');
+      return (await response.json()).state;
+    }), 'VERIFIED');
+    console.log('PASS browser: registration popup, login blocked before OTP, F5, stale tab, wrong OTP and verified login');
 
     const isolated = await browser.newContext();
     const c = await isolated.newPage();
@@ -107,15 +126,12 @@ async function login(page, email) {
     await c.goto(origin + '/app/sign-in');
     await login(c, legacy);
     await c.goto(origin + '/app/account');
-    await c.getByRole('button', { name: 'Gửi mã xác minh', exact: true }).click();
-    const legacyCode = await latestCode(legacy);
-    await c.reload();
-    await c.getByLabel('Mã xác minh').fill(legacyCode);
-    await c.getByRole('button', { name: 'Xác minh', exact: true }).click();
-    await c.getByText('Email đã được xác minh.', { exact: true }).waitFor();
+    await c.getByText('Hồ sơ cá nhân', { exact: true }).waitFor();
+    assert.equal(await c.getByText('Xác minh email', { exact: true }).count(), 0);
+    await c.getByRole('link', { name: 'Lời mời dự án', exact: true }).waitFor();
     assert.equal(await c.evaluate(async () => (await fetch('/api/backend/auth/me')).status), 200);
     assert.deepEqual(errors, []);
-    console.log('PASS browser: canonical duplicate, legacy OTP after reload, existing session remains active');
+    console.log('PASS browser: canonical duplicate, legacy login, profile without email verification');
   } finally { await browser.close(); }
 })().catch((error) => {
   console.error(error);

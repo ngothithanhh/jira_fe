@@ -32,7 +32,7 @@ const messages: Record<string, string> = {
   MANAGER_EXISTS: 'Dự án đã có Project Manager.',
   ROLE_NOT_ALLOWED: 'Vai trò này không thể gán trong dự án.',
   WRONG_ACCOUNT: 'Lời mời thuộc tài khoản khác.',
-  EMAIL_VERIFICATION_REQUIRED: 'Bạn cần xác minh email trong Tài khoản.',
+  INVITATION_LINK_REQUIRED: 'Lời mời này được gửi trước khi có tài khoản. Hãy mở liên kết trong email lời mời để tiếp tục.',
   LINK_INVALID: 'Link không còn hiệu lực. Hãy mở link mới nhất trong email.',
   EXPIRED: 'Lời mời đã hết hạn.',
   DECLINED: 'Lời mời đã được từ chối.',
