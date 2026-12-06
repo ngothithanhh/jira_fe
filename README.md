@@ -1,6 +1,8 @@
 # Hệ thống quản lý dự án — Frontend
 
-Source giao diện đầy đủ và phần 1 nối backend nằm trên nhánh `feat/backlog-ui-review`.
+Source giao diện và các phần nối backend nằm trên nhánh `feat/backlog-ui-review`.
+
+- [Đánh giá 19 nhóm chức năng và kết quả kiểm thử FE–BE ngày 06/12/2026](https://github.com/ngothithanhh/jira/blob/feat/backend-integration/docs/INTEGRATION_AUDIT_2026_12_06.md)
 
 - [Hai máy cùng nối FE–BE: phân công theo chức năng và prompt giao việc](docs/REMOTE_COLLABORATION.md)
 - [Việc tiếp theo cho máy kia: thành viên dự án, hồ sơ và mật khẩu](docs/NEXT_REMOTE_TASKS.md)
