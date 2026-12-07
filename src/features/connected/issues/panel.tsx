@@ -117,7 +117,7 @@ function IssueEditor({ projectId, issue, refs, onClose, reload, onBusy, readFail
   },[issue,metadataDirty,assignee,assigneeBase,target]);
   useEffect(() => { onBusy(busy); },[busy,onBusy]);
   const transitions = useQuery({ queryKey:['connected','transitions',actor,projectId,issue.statusId], enabled:canEdit, retry:false,
-    queryFn:({signal}) => connectedRequest<StatusDto[]>(`workflows/allowed-transitions?currentStatusId=${issue.statusId}`,{signal}) });
+    queryFn:({signal}) => connectedRequest<StatusDto[]>(`projects/${projectId}/workflows/allowed-transitions?currentStatusId=${issue.statusId}`,{signal}) });
   const destination = target && transitions.data?.some((s) => String(s.statusId) === target) ? target : '';
   const invalidTransition = !!target && (!destination || transitions.isError);
   // Màu của nút dùng nhóm trạng thái theo ID; lựa chọn không còn hợp lệ trở về màu trung tính, không đổi workflow.

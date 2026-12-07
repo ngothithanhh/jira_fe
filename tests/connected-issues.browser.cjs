@@ -51,11 +51,11 @@ async function prepare() {
   const todo=statuses.find((s)=>s.statusCategory==='TO_DO'); assert.ok(todo);
   const progress=statuses.find((s)=>s.statusCategory==='IN_PROGRESS') || await api('issue-statuses','POST',{statusName:'Đang thực hiện',statusCategory:'IN_PROGRESS'});
   const done=statuses.find((s)=>s.statusCategory==='DONE') || await api('issue-statuses','POST',{statusName:'Đã nghiệm thu',statusCategory:'DONE'});
-  const rules=await api('workflows/rules');
+  const rules=await api(`projects/${shop.id}/workflows/rules`);
   for(const [from,to] of [[todo,progress],[progress,done],[done,todo]]) {
     // DTO rule có thể đổi tên trường; API conflict409 cũng xác nhận quy tắc đã tồn tại.
     if(!rules.some((r)=>r.fromStatusId===from.statusId && r.toStatusId===to.statusId)) {
-      const r=await fetch(backend+'/workflows/rules',{method:'POST',headers:{Authorization:'Bearer '+pair.token,'Content-Type':'application/json'},body:JSON.stringify({fromStatusId:from.statusId,toStatusId:to.statusId})});
+      const r=await fetch(backend+`/projects/${shop.id}/workflows/rules`,{method:'POST',headers:{Authorization:'Bearer '+pair.token,'Content-Type':'application/json'},body:JSON.stringify({fromStatusId:from.statusId,toStatusId:to.statusId})});
       assert.ok(r.ok || r.status===409,'setup workflow '+r.status);
     }
   }

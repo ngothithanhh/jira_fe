@@ -17,7 +17,8 @@ export function issueRoute(route: string, method: string, query: URLSearchParams
     if (/^projects\/[1-9]\d*\/issues\/search$/.test(route)) { kind = 'read'; allowed = ['keyword','statusId','typeId','assigneeId','reporterId','sprintId','priority','unassigned','page','size','sort','direction']; }
     else if (/^projects\/[1-9]\d*\/(backlog|issue-types|members)$/.test(route) || /^issues\/[1-9]\d*$/.test(route)
       || /^sprints\/project\/[1-9]\d*$/.test(route) || /^sprints\/[1-9]\d*\/issues$/.test(route) || route === 'issue-statuses') kind = 'read';
-    else if (route === 'workflows/allowed-transitions') { kind = 'read'; allowed = ['currentStatusId']; }
+    else if (/^projects\/[1-9]\d*\/workflows\/allowed-transitions$/.test(route)) { kind = 'read'; allowed = ['currentStatusId']; }
+    else if (route === 'workflows/allowed-transitions') { kind = 'read'; allowed = ['currentStatusId','projectId']; }
   } else if (method === 'POST' && route === 'issues') kind = 'create';
   else if(method==='POST'&&/^projects\/[1-9]\d*\/issues\/[1-9]\d*\/sprint-move$/.test(route))kind='sprint-move';
   else if (/^issues\/[1-9]\d*$/.test(route) && method === 'PUT') kind = 'edit';
@@ -45,7 +46,8 @@ export function issueRoute(route: string, method: string, query: URLSearchParams
     || Number(query.get('page') || 0) * Number(query.get('size') || 20) > 2147483647
     || query.get('unassigned') === 'true' && query.has('assigneeId')) throw new Error('Phân trang hoặc người phụ trách không hợp lệ.');
   if (kind === 'delete' && !query.has('expectedVersion') || kind === 'status' && !query.has('statusId')
-    || route === 'workflows/allowed-transitions' && !query.has('currentStatusId')) throw new Error('Thiếu tham số bắt buộc.');
+    || route.endsWith('workflows/allowed-transitions') && !query.has('currentStatusId')
+    || route === 'workflows/allowed-transitions' && !query.has('projectId')) throw new Error('Thiếu tham số bắt buộc.');
   return { kind, write: kind !== 'read', suffix: query.size ? `?${query.toString()}` : '' };
 }
 

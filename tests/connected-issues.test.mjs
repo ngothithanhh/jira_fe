@@ -33,7 +33,7 @@ for (const [path,method,suffix,kind] of [
   ['sprints/4/issues/7','DELETE','','link'],['sprints/4/start','PUT','','start'],
   ['sprints/4/complete','PUT','moveToSprintId=5','complete'],
   ['issues/7','DELETE','expectedVersion=0','delete'],['issues/7/assign','PUT','','assign'],
-  ['issues/7/status','PUT','statusId=10','status'],['workflows/allowed-transitions','GET','currentStatusId=3','read'],
+  ['issues/7/status','PUT','statusId=10','status'],['workflows/allowed-transitions','GET','currentStatusId=3&projectId=2','read'],
 ]) test(`whitelist ${method} ${path}`, () => {
   const r = issueRoute(path,method,query(suffix)); assert.equal(r.kind,kind); assert.equal(r.write,method !== 'GET');
 });

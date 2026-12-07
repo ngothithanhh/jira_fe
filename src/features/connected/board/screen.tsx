@@ -139,7 +139,7 @@ function SelectedBoard({projectId,boardId,sprintId,catalogFailed,reloadCatalog}:
         const position=toGlobalBoardPosition(data,card.issue.issueId,columnId,index);
         setPreview({actor,card:{...card,columnId,position}});
       }
-      const allowed=await client.fetchQuery({queryKey:['connected','transitions',actor,projectId,card.issue.statusId],staleTime:0,queryFn:()=>connectedRequest<StatusDto[]>(`workflows/allowed-transitions?currentStatusId=${card.issue.statusId}`)});
+      const allowed=await client.fetchQuery({queryKey:['connected','transitions',actor,projectId,card.issue.statusId],staleTime:0,queryFn:()=>connectedRequest<StatusDto[]>(`projects/${projectId}/workflows/allowed-transitions?currentStatusId=${card.issue.statusId}`)});
       let single:number|undefined;
       const col=data.board.columns.find((c)=>c.columnId===columnId);
       const targets=col?(card.columnId===col.columnId?[card.issue.statusId]:allowedBoardTargets(card,col,allowed)):[];

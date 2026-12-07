@@ -5,7 +5,7 @@ export const permissionLabels:Record<string,string>={
 CREATE_PROJECT:'Tạo dự án — mọi tài khoản hoạt động',UPDATE_PROJECT:'Sửa thông tin dự án',DELETE_PROJECT:'Xóa dự án — chủ dự án hoặc quản trị hệ thống',
 VIEW_PROJECT:'Xem dự án — thành viên luôn được xem',ADD_MEMBER:'Thêm và đổi vai trò thành viên',DELETE_MEMBER:'Gỡ thành viên',
 CREATE_ISSUE:'Tạo công việc',EDIT_ISSUE:'Sửa công việc',DELETE_ISSUE:'Xóa công việc',CREATE_ISSUE_TYPE:'Cấu hình loại công việc — quản trị hệ thống',
-MANAGE_SPRINT:'Quản lý sprint',MANAGE_BOARD:'Quản lý board',DELETE_USER:'Xóa tài khoản — quản trị hệ thống'};
+MANAGE_SPRINT:'Quản lý sprint',MANAGE_BOARD:'Quản lý board',MANAGE_WORKFLOW:'Quản lý quy tắc trạng thái dự án',DELETE_USER:'Xóa tài khoản — quản trị hệ thống'};
 /** BFF chỉ mở CRUD và snapshot/PUT ma trận; API grant lẻ không được dùng để giả lưu nguyên tử. */
 export function adminRoleRoute(path:string,method:string,q:URLSearchParams){
   let kind:'roles'|'permissions'|'create'|'update'|'delete'|'matrix'|'snapshot'|'replace'|undefined;

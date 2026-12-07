@@ -4,9 +4,9 @@ Plan được chốt tại CONFIGURATION_CONNECTED_PLAN.md. Dữ liệu lấy t�
 
 ## Phạm vi và quyền
 
-- /app/admin/issue-types, /app/admin/statuses, /app/admin/workflows: chỉ SYSTEM_ADMIN. Các danh mục/quy tắc dùng chung toàn hệ thống.
+- /app/admin/issue-types, /app/admin/statuses, /app/admin/workflows: chỉ SYSTEM_ADMIN. Status/issue type là danh mục chung; workflow admin là mẫu cho dự án mới.
 - /app/projects/{projectId}/settings: tab Thông tin, Loại công việc, Workflow. VIEW_PROJECT được đọc; MANAGE_BOARD hoặc UPDATE_PROJECT được gán/gỡ/chọn loại mặc định. Backend áp dụng quyền lead/admin hiện có.
-- Workflow trong project chỉ đọc. Quản trị viên có đường dẫn tới màn quản trị chung, không có workflow riêng cho project.
+- Workflow trong project có bộ quy tắc riêng. VIEW_PROJECT được đọc; MANAGE_WORKFLOW được thêm/xóa trên đúng project. PM nhận quyền mặc định, lead/admin theo policy hiện có. Bảng quy tắc/cache/allowed-transitions có scope actor/project; tập rỗng không fallback. Đổi mẫu admin không đổi project đã tạo. BE migration017 bảo toàn quy tắc cũ. Phần này thay thế mô tả workflow chung của plan cấu hình trước đây.
 
 ## Luồng kiểm tra
 

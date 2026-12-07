@@ -6,6 +6,8 @@ export const categories=['TO_DO','IN_PROGRESS','DONE'] as const;
 export function configurationRoute(path:string,method:string,q:URLSearchParams):ConfigurationAction|null{
   let kind:ConfigurationAction['kind']|undefined;
   const item=/^(issue-types|issue-statuses)\/([1-9]\d*)$/.exec(path),project=/^projects\/([1-9]\d*)\/issue-types(?:\/([1-9]\d*)(\/default)?)?$/.exec(path);
+  // Quy tắc dự án lấy project từ path; không nhận project/actor khác qua query hoặc body.
+  const workflow=/^projects\/([1-9]\d*)\/workflows\/rules(?:\/([1-9]\d*))?$/.exec(path);
   if(method==='GET'&&(['issue-types','issue-statuses','workflows/rules'].includes(path)||project&&!project[2]))kind='read';
   if(method==='POST'&&path==='issue-types'||method==='PUT'&&item?.[1]==='issue-types')kind='type';
   if(method==='POST'&&path==='issue-statuses'||method==='PUT'&&item?.[1]==='issue-statuses')kind='status';
@@ -13,10 +15,13 @@ export function configurationRoute(path:string,method:string,q:URLSearchParams):
   if(method==='DELETE'&&(item||/^workflows\/rules\/[1-9]\d*$/.test(path)||project?.[2]&&!project[3]))kind='delete';
   if(project?.[2]&&!project[3]&&method==='POST')kind='assign';
   if(project?.[2]&&project[3]&&method==='PUT')kind='default';
+  if(workflow&&!workflow[2]&&method==='GET')kind='read';
+  if(workflow&&!workflow[2]&&method==='POST')kind='rule';
+  if(workflow?.[2]&&method==='DELETE')kind='delete';
   if(!kind)return null;
   if(path.split('/').some(v=>/^\d+$/.test(v)&&!id(Number(v))))throw new Error('ID cấu hình không hợp lệ.');
   if(q.size&&(kind!=='assign'||q.size!==1||q.getAll('isDefault').length!==1||!['true','false'].includes(q.get('isDefault')||'')))throw new Error('Tham số cấu hình không hợp lệ.');
-  return {kind,write:kind!=='read',...(project?{projectId:Number(project[1])}:{}),suffix:q.size?'?'+q.toString():''};
+  return {kind,write:kind!=='read',...(project||workflow?{projectId:Number((project||workflow)![1])}:{}),suffix:q.size?'?'+q.toString():''};
 }
 
 /** Chỉ gửi trường hợp đồng thật. Status sửa vẫn gửi category đã lưu; BE từ chối category khác bằng409. */

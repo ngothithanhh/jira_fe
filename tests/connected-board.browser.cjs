@@ -22,7 +22,7 @@ async function setup(){
   const api=async(route,method='GET',body)=>{const r=await fetch(backend+'/'+route,{method,headers:{Authorization:'Bearer '+pair.token,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});const t=await r.text();return {status:r.status,data:t?JSON.parse(t):null};};
   const statuses=ok(await api('issue-statuses'));const todo=statuses.find(s=>s.statusCategory==='TO_DO'),doing=statuses.find(s=>s.statusCategory==='IN_PROGRESS'),done=statuses.find(s=>s.statusCategory==='DONE');assert.ok(todo&&doing&&done);
   const qa=statuses.find(s=>s.statusName==='Đang kiểm thử')||ok(await api('issue-statuses','POST',{statusName:'Đang kiểm thử',statusCategory:'IN_PROGRESS'}));
-  for(const [from,to] of [[todo,doing],[todo,qa],[doing,qa],[qa,done],[done,todo]]){const r=await api('workflows/rules','POST',{fromStatusId:from.statusId,toStatusId:to.statusId});assert.ok(r.status===201||r.status===409);}
+  for(const [from,to] of [[todo,doing],[todo,qa],[doing,qa],[qa,done],[done,todo]]){const r=await api(`projects/${shop.id}/workflows/rules`,'POST',{fromStatusId:from.statusId,toStatusId:to.statusId});assert.ok(r.status===201||r.status===409);}
   // Dọn issue/board của các lượt board test dở, không chạm issue demo hoặc board người dùng.
   for(const i of ok(await api(`projects/${shop.id}/issues/search?keyword=E2EBOARD&size=100`)).items.filter(i=>/^E2EBOARD[A-Z0-9]+ /.test(i.summary)))ok(await api(`issues/${i.issueId}?expectedVersion=${i.version}`,'DELETE'));
   for(const b of ok(await api(`boards/project/${shop.id}`)).filter(b=>/^E2EBOARD[A-Z0-9]+ /.test(b.boardName)))ok(await api(`boards/${b.boardId}`,'DELETE'));
@@ -85,14 +85,14 @@ async function setup(){
     // Workflow còn chờ mà background card refetch lỗi: không được autocommit bằng editable của render cũ.
     let workflowReached,releaseWorkflow;
     const workflowStarted=new Promise(r=>workflowReached=r),workflowGate=new Promise(r=>releaseWorkflow=r);
-    await page.route('**/api/backend/workflows/allowed-transitions?*',async(route)=>{workflowReached();await workflowGate;await route.continue();});
+    await page.route('**/api/backend/projects/*/workflows/allowed-transitions?*',async(route)=>{workflowReached();await workflowGate;await route.continue();});
     let movesDuringFailure=0;
     const countMove=r=>{if(r.method()==='PUT'&&r.url().endsWith('/move'))movesDuringFailure++;};page.on('request',countMove);
     await page.getByRole('button',{name:'Thao tác '+created[0].issueKey,exact:true}).click();await page.getByRole('menuitem',{name:'Chuyển tới…',exact:true}).click();await workflowStarted;
     await page.route(`**/api/backend/boards/${board.boardId}/issues`,route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({message:'Lỗi tải board thử nghiệm'})}));
     await refocus(page);
     await page.getByText(/Lỗi tải board thử nghiệm/).waitFor();releaseWorkflow();
-    await page.unroute('**/api/backend/workflows/allowed-transitions?*');await page.unroute(`**/api/backend/boards/${board.boardId}/issues`);
+    await page.unroute('**/api/backend/projects/*/workflows/allowed-transitions?*');await page.unroute(`**/api/backend/boards/${board.boardId}/issues`);
     await eventually(async()=>assert.ok(await page.getByRole('button',{name:'Tải lại board',exact:true}).isEnabled()));assert.equal(movesDuringFailure,0);page.off('request',countMove);
     await page.getByRole('button',{name:'Tải lại board',exact:true}).click();await eventually(async()=>assert.equal(await page.getByText(/Lỗi tải board thử nghiệm/).count(),0));
     check('failed background refetch during delayed workflow cannot dispatch a stale move');
@@ -134,7 +134,7 @@ async function setup(){
     // Kéo bằng chuột sang cột có hai status để kiểm dialog chọn đích.
     const target=page.getByRole('region',{name:'Cột In Progress',exact:true,includeHidden:true});
     const movedCard=target.locator(`article[aria-label="Card ${created[0].issueKey}"]`);
-    const transitions='**/api/backend/workflows/allowed-transitions?*';
+    const transitions='**/api/backend/projects/*/workflows/allowed-transitions?*';
     let resumeDropWorkflow;
     const dropWorkflowGate=new Promise((resolve)=>{resumeDropWorkflow=resolve;});
     await page.route(transitions,async(route)=>{await dropWorkflowGate;await route.continue();});

@@ -142,7 +142,7 @@ async function closedBoardDownload(page){
   ok(await direct(pm,'sprints/'+sprint.sprintId+'/issues/'+issue.issueId,'POST'));ok(await direct(pm,'sprints/'+sprint.sprintId+'/start','PUT'));
   const statuses=ok(await direct(pm,'issue-statuses'));let current=issue;
   for(let n=0;n<4&&statuses.find(s=>s.statusId===current.statusId)?.statusCategory!=='DONE';n++){
-    const allowed=ok(await direct(pm,'workflows/allowed-transitions?currentStatusId='+current.statusId));const next=allowed.find(s=>s.statusCategory==='DONE')||allowed.find(s=>s.statusCategory==='IN_PROGRESS');assert.ok(next);
+    const allowed=ok(await direct(pm,'projects/'+fixture.projectId+'/workflows/allowed-transitions?currentStatusId='+current.statusId));const next=allowed.find(s=>s.statusCategory==='DONE')||allowed.find(s=>s.statusCategory==='IN_PROGRESS');assert.ok(next);
     current=ok(await direct(pm,'issues/'+issue.issueId+'/status?statusId='+next.statusId,'PUT'));
   }
   const done=statuses.find(s=>s.statusId===current.statusId);assert.equal(done.statusCategory,'DONE');ok(await direct(pm,'sprints/'+sprint.sprintId+'/complete','PUT'));

@@ -52,24 +52,30 @@ export function CatalogScreen({kind}:{kind:'types'|'statuses'}){
   </div>;
 }
 
-/** Thêm/xóa xong chỉ đóng form, không hiện thông báo kết quả. Workflow là các cạnh có hướng, không đổi issue đang tồn tại. Project chỉ xem; admin sửa tại màn toàn hệ thống. */
-export function WorkflowScreen({readOnly=false}:{readOnly?:boolean}){
-  const rules=useConfiguration('rules'),statuses=useConfiguration('statuses'),gate=useConfigurationGate(),write=useConfigurationWrite();
+/** Project lấy từ route đã qua gate; PM sửa cạnh riêng, admin sửa bộ mẫu cho dự án mới. Không tự chuyển issue. */
+export function WorkflowScreen({projectId}:{projectId?:number}){
+  const rules=useConfiguration('rules',projectId),statuses=useConfiguration('statuses'),gate=useConfigurationGate(),project=useConnectedProject(projectId??null),write=useConfigurationWrite(projectId,'workflow');
+  const context=projectId===undefined?gate.data:project.data?.context,scopeError=projectId===undefined?gate.error:project.error;
+  const canEdit=!!context&&(context.systemAdmin||projectId!==undefined&&context.projectPermissions.includes('MANAGE_WORKFLOW'));
+  const base=projectId===undefined?'workflows/rules':`projects/${projectId}/workflows/rules`;
   const [creating,setCreating]=useState(false),[from,setFrom]=useState(''),[to,setTo]=useState(''),[removing,setRemoving]=useState<Rule|null>(null);
-  const blocked=readOnly||write.busy||write.uncertain||gate.isError||!gate.data?.systemAdmin||rules.isError||statuses.isError;
+  const blocked=!canEdit||!!scopeError||write.busy||write.uncertain||rules.isPending||rules.isError||statuses.isPending||statuses.isError;
   const close=()=>{if(!write.busy){setCreating(false);setRemoving(null);write.clearError();}};
-  return <div className="space-y-4"><PageHeading level={readOnly?2:1} title="Workflow" description="Mỗi dòng cho phép chuyển từ trạng thái nguồn sang trạng thái đích. Các quy tắc dùng chung toàn hệ thống."
-    actions={readOnly?(gate.data?.systemAdmin?<Link href="/app/admin/workflows" className="text-sm text-[#0052cc] underline">Quản trị workflow toàn hệ thống</Link>:undefined):<Btn variant="primary" disabled={blocked} onClick={()=>{write.clearError();setFrom('');setTo('');setCreating(true);}}>Thêm quy tắc</Btn>}/>
+  return <div className="space-y-4"><PageHeading level={projectId===undefined?1:2} title={projectId===undefined?'Workflow mặc định':'Workflow'} description={projectId===undefined?'Bộ mẫu chỉ được sao chép khi tạo dự án mới. Thay đổi ở đây không áp dụng cho dự án đã có.':'Các quy tắc chỉ áp dụng cho dự án này, không ảnh hưởng dự án khác.'}
+    actions={canEdit?<Btn variant="primary" disabled={blocked} onClick={()=>{write.clearError();setFrom('');setTo('');setCreating(true);}}>Thêm quy tắc</Btn>:undefined}/>
+    {!canEdit&&<p className="text-sm text-[#5e6c84]">Bạn chỉ được xem quy tắc trạng thái của dự án.</p>}
+    <ReadError error={scopeError} retry={()=>{if(projectId===undefined)void gate.refetch();else void project.refetch();}}/>
     <ReadError error={rules.error} retry={()=>void rules.refetch()}/><ReadError error={statuses.error} retry={()=>void statuses.refetch()}/>
-    {rules.isPending?<p role="status">Đang tải workflow…</p>:<div className="overflow-x-auto"><table className={tableClass}><thead><tr><th className={thClass}>Từ trạng thái</th><th className={thClass}>Sang trạng thái</th>{!readOnly&&<th className={thClass}>Thao tác</th>}</tr></thead><tbody>{rules.data?.map(rule=><tr key={rule.ruleId}><td className={tdClass}>{rule.fromStatus.statusName}</td><td className={tdClass}>→ {rule.toStatus.statusName}</td>{!readOnly&&<td className={tdClass}><Btn variant="subtle" disabled={blocked} onClick={()=>{write.clearError();setRemoving(rule);}}>Xóa</Btn></td>}</tr>)}</tbody></table>{!rules.data?.length&&!rules.isError&&<p className="py-6 text-sm">Chưa có quy tắc chuyển trạng thái.</p>}</div>}
+    {rules.isPending?<p role="status">Đang tải workflow…</p>:<div className="overflow-x-auto"><table className={tableClass}><thead><tr><th className={thClass}>Từ trạng thái</th><th className={thClass}>Sang trạng thái</th>{canEdit&&<th className={thClass}>Thao tác</th>}</tr></thead><tbody>{rules.data?.map(rule=><tr key={rule.ruleId}><td className={tdClass}>{rule.fromStatus.statusName}</td><td className={tdClass}>→ {rule.toStatus.statusName}</td>{canEdit&&<td className={tdClass}><Btn variant="subtle" disabled={blocked} onClick={()=>{write.clearError();setRemoving(rule);}}>Xóa</Btn></td>}</tr>)}</tbody></table>{!rules.data?.length&&!rules.isError&&<p className="py-6 text-sm">Chưa có quy tắc chuyển trạng thái.</p>}</div>}
+    {!creating&&!removing&&write.error&&<InlineAlert tone="error">{write.error}</InlineAlert>}
     {creating&&<Modal open title="Thêm quy tắc chuyển trạng thái" onOpenChange={open=>{if(!open)close();}} footer={<><Btn disabled={write.busy} onClick={close}>Hủy</Btn><Btn type="submit" form="workflow-form" variant="primary" disabled={blocked||!from||!to||from===to}>Lưu quy tắc</Btn></>}>
-      <form id="workflow-form" className="space-y-4" onSubmit={event=>{event.preventDefault();if(blocked||!from||!to||from===to)return;void write.run('workflows/rules',{method:'POST',body:JSON.stringify({fromStatusId:Number(from),toStatusId:Number(to)})},()=>{setCreating(false);});}}>
-        <ReadError error={gate.error||rules.error||statuses.error} retry={()=>{void gate.refetch();void rules.refetch();void statuses.refetch();}}/>{write.error&&<InlineAlert tone="error">{write.error}</InlineAlert>}
+      <form id="workflow-form" className="space-y-4" onSubmit={event=>{event.preventDefault();if(blocked||!from||!to||from===to)return;void write.run(base,{method:'POST',body:JSON.stringify({fromStatusId:Number(from),toStatusId:Number(to)})},()=>{setCreating(false);});}}>
+        <ReadError error={scopeError||rules.error||statuses.error} retry={()=>{if(projectId===undefined)void gate.refetch();else void project.refetch();void rules.refetch();void statuses.refetch();}}/>{write.error&&<InlineAlert tone="error">{write.error}</InlineAlert>}
         {(['from','to'] as const).map(side=><Field key={side} label={side==='from'?'Từ trạng thái':'Sang trạng thái'} required>{p=><SelectField {...p} required value={side==='from'?from:to} disabled={write.busy||write.uncertain} onValueChange={nextValue=>side==='from'?setFrom(nextValue):setTo(nextValue)}><option value="">Chọn trạng thái</option>{statuses.data?.map(s=><option key={s.statusId} value={s.statusId} disabled={String(s.statusId)===(side==='from'?to:from)}>{s.statusName} · {labels[s.statusCategory]}</option>)}</SelectField>}</Field>)}
         <p className="text-sm text-[#6b778c]">Quy tắc mới chỉ cho phép thao tác chuyển sau này, không tự chuyển công việc.</p>
       </form></Modal>}
-    {removing&&<Modal open title="Xóa quy tắc chuyển trạng thái" onOpenChange={open=>{if(!open)close();}} footer={<><Btn disabled={write.busy} onClick={close}>Hủy</Btn><Btn variant="danger" disabled={blocked} onClick={()=>void write.run('workflows/rules/'+removing.ruleId,{method:'DELETE'},()=>{setRemoving(null);})}>Xác nhận xóa</Btn></>}>
-      <p className="mb-3 text-sm">{removing.fromStatus.statusName} → {removing.toStatus.statusName}. Xóa quy tắc không đổi trạng thái hoặc lịch sử công việc.</p><ReadError error={gate.error||rules.error||statuses.error} retry={()=>{void gate.refetch();void rules.refetch();void statuses.refetch();}}/>{write.error&&<InlineAlert tone="error">{write.error}</InlineAlert>}
+    {removing&&<Modal open title="Xóa quy tắc chuyển trạng thái" onOpenChange={open=>{if(!open)close();}} footer={<><Btn disabled={write.busy} onClick={close}>Hủy</Btn><Btn variant="danger" disabled={blocked} onClick={()=>void write.run(base+'/'+removing.ruleId,{method:'DELETE'},()=>{setRemoving(null);})}>Xác nhận xóa</Btn></>}>
+      <p className="mb-3 text-sm">{removing.fromStatus.statusName} → {removing.toStatus.statusName}. Xóa quy tắc không đổi trạng thái hoặc lịch sử công việc.</p><ReadError error={scopeError||rules.error||statuses.error} retry={()=>{if(projectId===undefined)void gate.refetch();else void project.refetch();void rules.refetch();void statuses.refetch();}}/>{write.error&&<InlineAlert tone="error">{write.error}</InlineAlert>}
     </Modal>}
   </div>;
 }
