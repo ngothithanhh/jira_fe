@@ -1,4 +1,5 @@
 'use client';
+import {ConnectedAvatar} from '../avatars/avatar';
 import {useEffect,useRef,useState} from 'react';
 import {useQuery} from '@tanstack/react-query';
 import {ChevronRight,History} from 'lucide-react';
@@ -36,7 +37,7 @@ export function AuditActivity({rows,actor,openDetail,openIssue}:{rows:AuditEntry
   return <div aria-label="Dòng thời gian hoạt động" className="space-y-6">{auditDayGroups(rows).map(([day,entries])=><section key={day} aria-label={'Hoạt động ngày '+auditDisplayTime(day,true)}>
     <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold text-[#44546f]"><History size={16} aria-hidden/>{auditDisplayTime(day,true)}</h2>
     <ol className="divide-y rounded-md border border-[#dcdfe4] bg-white">{entries.map(row=><li key={row.auditId} className="flex flex-wrap items-center gap-x-2 gap-y-1 px-4 py-3 hover:bg-[#f6f8fa]">
-      <Avatar name={row.actorId===null?'Hệ thống':row.actorName||'Người dùng'} size={30}/>
+      <ConnectedAvatar userId={row.actorId} projectId={row.projectId??undefined} name={row.actorId===null?'Hệ thống':row.actorName||'Người dùng'} size={30}/>
       <button type="button" className="min-w-0 flex-1 text-left text-sm leading-6" aria-label={'Mở hoạt động '+row.auditId} onClick={()=>openDetail(row)}><strong>{row.actorId===null?'Hệ thống':row.actorName||'Người dùng'}</strong> đã {actionLabel(row.action)} <ChevronRight size={14} className="inline text-[#626f86]" aria-hidden/></button>
       {row.entityType==='ISSUE'&&row.entityId!==null&&row.entityId>0&&row.projectId!==null?<IssueTarget row={row} actor={actor} onOpen={openIssue}/>:<span className="rounded bg-[#f1f2f4] px-2 py-1 text-xs text-[#44546f]">{auditEntityLabels[row.entityType]}</span>}
       <time dateTime={row.createdAt} className="text-xs tabular-nums text-[#44546f]">{row.createdAt.split('T')[1].slice(0,5)}</time>

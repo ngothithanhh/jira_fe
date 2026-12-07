@@ -1,4 +1,5 @@
 'use client';
+import {ConnectedAvatar} from '../avatars/avatar';
 import {priorityLabel} from '../display-labels';
 import {PriorityBadge} from '../display-badges';
 import {SelectField} from '@/components/project-ui/select-field';
@@ -180,7 +181,7 @@ function IssueEditor({ projectId, issue, refs, onClose, reload, onBusy, readFail
         <Btn disabled={busy || !dirty} onClick={() => resetDraft(issue)}>Hủy thay đổi</Btn>
       </div>}
     </form>
-    <div className="border-t pt-4 text-sm text-[#6b778c]"><p>Loại: {issue.issueTypeName} · Trạng thái: <strong>{issue.statusName}</strong></p><p>Người báo cáo: {issue.reporterName || 'Không còn tài khoản'}</p><p>Người phụ trách hiện tại: {issue.assigneeName || 'Chưa phân công'}</p>{issue.parentIssueId && <p>Công việc cha: ID {issue.parentIssueId}</p>}</div>
+    <div className="border-t pt-4 text-sm text-[#6b778c]"><p>Loại: {issue.issueTypeName} · Trạng thái: <strong>{issue.statusName}</strong></p><p className="flex items-center gap-2"><ConnectedAvatar userId={issue.reporterId} projectId={projectId} name={issue.reporterName}/>Người báo cáo: {issue.reporterName || 'Không còn tài khoản'}</p><p className="flex items-center gap-2"><ConnectedAvatar userId={issue.assigneeId} projectId={projectId} name={issue.assigneeName}/>Người phụ trách hiện tại: {issue.assigneeName || 'Chưa phân công'}</p>{issue.parentIssueId && <p>Công việc cha: ID {issue.parentIssueId}</p>}</div>
     {permitted('DELETE_ISSUE') && <div className="border-t pt-4"><Btn variant="danger" disabled={busy || readFailed || issue.version === null} onClick={() => { setConfirmation(''); setDeleting({version:issue.version!,key:issue.issueKey}); }}>Xóa công việc</Btn></div>}
     {deleting && <Modal open title={`Xóa ${deleting.key}?`} description="Không thể hoàn tác. Công việc có quan hệ cản xóa sẽ được giữ lại." onOpenChange={(v) => { if (!v && !busy) setDeleting(null); }}
       footer={<><Btn disabled={busy} onClick={() => setDeleting(null)}>Hủy</Btn><Btn variant="danger" disabled={busy || readFailed || !permitted('DELETE_ISSUE') || confirmation !== deleting.key} onClick={() => void remove()}>Xác nhận xóa</Btn></>}>

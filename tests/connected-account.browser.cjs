@@ -69,11 +69,11 @@ async function confirmedChange(browser) {
     assert.equal(await name.inputValue(), account.fullName);
     await name.fill('C2 Hồ sơ đã lưu');
     await page.getByRole('button', { name: 'Lưu hồ sơ' }).click();
-    await page.getByRole('link', { name: 'C2 Hồ sơ đã lưu', exact: true }).waitFor();
+    await page.getByRole('link', { name: 'Hồ sơ cá nhân', exact: true }).filter({hasText:'C2 Hồ sơ đã lưu'}).waitFor();
     await page.reload();
     assert.equal(await name.inputValue(), 'C2 Hồ sơ đã lưu');
     assert.equal(await page.getByLabel('Email đăng nhập').inputValue(), account.email);
-    assert.equal(await page.locator('input[type=file]').count(), 0);
+    assert.equal(await page.locator('input[type=file]').count(), 1);
 
     let passwordRequests = 0;
     context.on('request', (request) => { if (request.url() === passwordUrl) passwordRequests++; });

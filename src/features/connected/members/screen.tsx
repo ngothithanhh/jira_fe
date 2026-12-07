@@ -1,4 +1,5 @@
 'use client';
+import {ConnectedAvatar} from '../avatars/avatar';
 import {roleLabel} from '../display-labels';
 import {SelectField} from '@/components/project-ui/select-field';
 import {ProjectPageHeader as PageHeading} from '../projects/page-header';
@@ -112,7 +113,7 @@ function MemberScreen({ actor, project, canAdd, canRemove, readFailed, reloadPro
                   <tr key={member.userId} className="hover:bg-[#f4f5f7]">
                     <td className={tdClass}>
                       <span className="flex items-center gap-2">
-                        <Avatar name={displayName(member)} size={28} />
+                        <ConnectedAvatar userId={member.userId} projectId={projectId} name={displayName(member)} size={28}/>
                         <span className="font-medium">{displayName(member)}</span>
                         {leadId === member.userId && <Crown size={13} aria-label="Trưởng dự án" />}
                       </span>

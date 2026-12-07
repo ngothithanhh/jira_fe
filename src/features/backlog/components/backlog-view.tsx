@@ -71,6 +71,7 @@ export function BacklogView({
   writeDisabled = false,
   onManageSprint,
   renderAssigneeFilter,
+  renderAssigneeAvatar,
   moveScope,
   header,
 }: {
@@ -84,6 +85,7 @@ export function BacklogView({
   writeDisabled?: boolean;
   onManageSprint?: (sprintId: number, operation: 'edit' | 'delete') => void;
   renderAssigneeFilter?: (value:string,onChange:(value:string)=>void) => ReactNode;
+  renderAssigneeAvatar?: (issue:PlanningIssue)=>ReactNode;
   moveScope?:string;
   header?:ReactNode;
 }) {
@@ -462,7 +464,7 @@ export function BacklogView({
                                   <span className="grid min-w-5 shrink-0 place-items-center rounded-full bg-[#dfe1e6] px-2 py-0.5 text-xs font-medium text-[#44546f]">
                                     {issue.points||0} điểm
                                   </span>
-                                  <Person name={issue.assignee} small />
+                                  {renderAssigneeAvatar?renderAssigneeAvatar(issue):<Person name={issue.assignee} small />}
                                   <DropdownMenu onOpenChange={()=>setSprintSearch('')}>
                                     <DropdownMenuTrigger asChild>
                                       <button

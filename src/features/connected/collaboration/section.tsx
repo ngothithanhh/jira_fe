@@ -1,4 +1,5 @@
 'use client';
+import {ConnectedAvatar} from '../avatars/avatar';
 import { useEffect, useRef, useState } from 'react';
 import { Paperclip, Trash2, Download, Eye } from 'lucide-react';
 import { Avatar, Btn, Field, InlineAlert, Modal, TabBar, TextArea, formatBytes, formatDate } from '@/components/project-ui/kit';
@@ -89,7 +90,7 @@ export function IssueCollaboration({projectId,issueId,readFailed,readOnly=false,
       </form>
       {comments.isPending?<p role="status">Đang tải bình luận…</p>:!comments.isError&&comments.data?.length===0?<p className="text-sm text-[#6b778c]">Chưa có bình luận.</p>:null}
       <ul aria-label="Danh sách bình luận" className="space-y-4">{comments.data?.map(c=><li key={c.commentId} className="flex gap-3" data-comment-id={c.commentId}>
-        <Avatar name={c.userName} size={32}/><div className="min-w-0 flex-1 space-y-1"><p className="text-sm font-semibold">{c.userName||'Người dùng không còn tồn tại'}</p>
+        <ConnectedAvatar userId={c.userId} projectId={projectId} name={c.userName} size={32}/><div className="min-w-0 flex-1 space-y-1"><p className="text-sm font-semibold">{c.userName||'Người dùng không còn tồn tại'}</p>
           <p className="text-xs text-[#6b778c]">{c.createdAt&&formatDate(c.createdAt,true)}{c.updatedAt&&c.updatedAt!==c.createdAt?' · đã chỉnh sửa':''}</p>
           <p className="whitespace-pre-wrap break-words text-sm">{c.commentText}</p>
           {validVersion(c.version)&&(c.userId===actor||permitted('EDIT_ISSUE'))&&<div className="flex gap-2">

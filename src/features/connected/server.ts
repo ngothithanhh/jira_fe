@@ -1,3 +1,4 @@
+import {avatarRoute,readAvatarBody,readAvatarResponse,AvatarInputError} from './avatars/contract.ts';
 import { NextResponse } from 'next/server.js';
 import { accountBody } from './account/contract.ts';
 import { issueBody, issueRoute, type IssueRoute } from './issues/contract.ts';
@@ -105,6 +106,8 @@ export async function backendRoute(request: Request, path: string[]) {
   let lookup:string|null;
   try { lookup=lookupRoute(route,request.method,new URL(request.url).searchParams); }
   catch(error) { return failure(400,(error as Error).message); }
+  let avatar:ReturnType<typeof avatarRoute>;
+  try{avatar=avatarRoute(route,request.method,new URL(request.url).searchParams);}catch(error){return failure(400,(error as Error).message);}
   const authAction = request.method === 'POST' && /^auth\/(login|refresh|logout)$/.test(route);
   const projectItem = /^projects\/([1-9]\d*)$/.exec(route);
   if (projectItem && Number(projectItem[1]) > 2147483647) return failure(400, 'ID dự án không hợp lệ.');
@@ -125,14 +128,14 @@ export async function backendRoute(request: Request, path: string[]) {
   const accountWrite = request.method === 'PATCH' && route === 'account/profile' ? 'profile'
     : request.method === 'POST' && route === 'account/password' ? 'password' : null;
   // Thêm tài khoản vào các API đã nối; giữ nguyên quyền truy cập project, board, thành viên, thông báo và báo cáo.
-  const protectedAction = readAction || notificationMutation || projectWrite || !!issue || !!board || !!member || !!accountWrite || !!collaboration || !!configuration || !!adminUser || !!adminRole || !!audit;
+  const protectedAction = readAction || notificationMutation || projectWrite || !!issue || !!board || !!member || !!accountWrite || !!collaboration || !!configuration || !!adminUser || !!adminRole || !!audit || !!avatar;
   if (!authAction && !protectedAction) return failure(404, 'Chức năng chưa được kết nối.');
   // Tất cả mutation dùng cookie đều kiểm Origin; public auth vẫn không nhận Bearer cũ.
-  if ((authAction || notificationMutation || projectWrite || accountWrite || issue?.write || board?.write || collaboration?.write || configuration?.write || adminUser?.write || adminRole?.write || (member && member !== 'roles')) && !trustedOrigin(request)) return failure(403, 'Nguồn yêu cầu không hợp lệ.');
+  if ((authAction || notificationMutation || projectWrite || accountWrite || avatar?.write || issue?.write || board?.write || collaboration?.write || configuration?.write || adminUser?.write || adminRole?.write || (member && member !== 'roles')) && !trustedOrigin(request)) return failure(403, 'Nguồn yêu cầu không hợp lệ.');
 
   // Chỉ chuyển query projectId hợp lệ; không chuyển actorId hoặc URL upstream từ người gọi.
-  let suffix = lookup ?? (audit?.suffix || issue?.suffix || board?.suffix || collaboration?.suffix || configuration?.suffix || adminUser?.suffix || '');
-  if (lookup===null && !audit && !issue && !board && !collaboration && !configuration && !adminUser && !adminRole && !notificationRead && !notificationMutation && !reportRead && route !== 'account/context' && new URL(request.url).searchParams.size) return failure(400, 'Tham số không hợp lệ.');
+  let suffix = lookup ?? (avatar?.suffix || audit?.suffix || issue?.suffix || board?.suffix || collaboration?.suffix || configuration?.suffix || adminUser?.suffix || '');
+  if (lookup===null && !avatar && !audit && !issue && !board && !collaboration && !configuration && !adminUser && !adminRole && !notificationRead && !notificationMutation && !reportRead && route !== 'account/context' && new URL(request.url).searchParams.size) return failure(400, 'Tham số không hợp lệ.');
   if (route === 'account/context') {
     const query = new URL(request.url).searchParams;
     if ([...query.keys()].some((key) => key !== 'projectId')) return failure(400, 'Tham số không hợp lệ.');
@@ -157,6 +160,8 @@ export async function backendRoute(request: Request, path: string[]) {
   if (route === 'auth/logout' && !refresh) return clearSession(new NextResponse(null, { status: 204, headers: NO_STORE }));
 
   let body: string | FormData | undefined;
+  if(avatar?.kind==='save'){try{body=await readAvatarBody(request);}catch(error){return failure(error instanceof AvatarInputError?error.status:400,(error as Error).message);}}
+  if(avatar?.kind==='clear'&&await request.text()!=='')return failure(400,'Gỡ ảnh không nhận body.');
   // Role chỉ nhận mã tên; delete không có body, không cho gán quyền hoặc actor qua endpoint CRUD.
   if(adminRole?.write){const raw=await request.text();if(raw.length>(adminRole.kind==='replace'?32768:1024))return failure(413,'Dữ liệu quá dài.');
     try{body=roleBody(adminRole.kind,raw);}catch(error){return failure(400,(error as Error).message);}}
@@ -297,6 +302,9 @@ export async function backendRoute(request: Request, path: string[]) {
       if(adminRole?.kind==='replace'&&upstream.status===409)message='Quyền đã thay đổi hoặc vai trò không cho phép chỉnh sửa. Bản nháp được giữ; tải cấu hình mới trước khi lưu.';
       if(adminRole?.kind==='replace'&&upstream.status===400)message='Tập quyền chứa mã không hợp lệ cho vai trò dự án.';
       if(adminUser?.kind==='grant'&&upstream.status===400)message='Chỉ SYSTEM_ADMIN được gán toàn hệ thống. Role khác được gán ở trang Thành viên dự án.';
+      if(avatar&&upstream.status===409)message='Ảnh đã thay đổi. Tải lại trước khi lưu tiếp.';
+      if(avatar&&upstream.status===400)message='Kiểm tra ảnh JPEG, kích thước và phiên bản ảnh.';
+      if(avatar&&upstream.status===413)message='Ảnh gửi lên quá lớn.';
       const response = failure(upstream.status, message);
       return route === 'auth/refresh' && upstream.status === 401 ? clearSession(response) : response;
     }
@@ -310,6 +318,7 @@ export async function backendRoute(request: Request, path: string[]) {
     }
     // DELETE project có thể trả 200 rỗng, endpoint khác trả204; không cố parse JSON làm thành lỗi502.
     if (upstream.status === 204) return new NextResponse(null, { status: 204, headers: NO_STORE });
+    if(avatar){try{return NextResponse.json(await readAvatarResponse(upstream,avatar.kind==='read'?Number(path[1]):undefined),{headers:NO_STORE});}catch{return failure(502,'Máy chủ trả về ảnh không hợp lệ.');}}
     const text = await upstream.text();
     if (!text && !authAction) return new NextResponse(null, { status: upstream.status, headers: NO_STORE });
     const data = JSON.parse(text);

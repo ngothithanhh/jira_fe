@@ -1,4 +1,5 @@
 'use client';
+import {AccountAvatarEditor} from '../avatars/editor';
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
@@ -139,13 +140,7 @@ function AccountForm({ context }: { context: AccountContext }) {
       <PageHeading title="Hồ sơ cá nhân" />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Thông tin cá nhân">
-          <div className="mb-4 flex items-center gap-3">
-            <Avatar name={user.fullName || user.userName} size={64} />
-            <div className="min-w-0">
-              <h2 className="break-words font-semibold">{user.fullName || user.userName}</h2>
-              <p className="text-sm text-[#42526e]">{context.systemAdmin ? 'Quản trị viên hệ thống' : 'Người dùng'}</p>
-            </div>
-          </div>
+          <AccountAvatarEditor userId={user.userId} name={user.fullName||user.userName} subtitle={context.systemAdmin?'Quản trị viên hệ thống':'Người dùng'}/>
           <form className="space-y-4" onSubmit={saveProfile}>
             <Field label="Tên người dùng" required>{(props) => (
               <TextInput {...props} required maxLength={50} value={profile.userName} disabled={pending !== null || profileUncertain}

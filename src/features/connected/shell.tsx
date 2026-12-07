@@ -1,4 +1,5 @@
 'use client';
+import {ConnectedAvatar} from './avatars/avatar';
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -41,7 +42,7 @@ export function ConnectedShell({ children }: { children: ReactNode }) {
       <Link href="/app/projects" className="flex items-center gap-2 text-lg font-semibold"><ClipboardList className="text-[#0052cc]" />Quản lý dự án</Link>
       <div className="flex items-center gap-3">
         <NotificationBell userId={user.userId} />
-        <Link href="/app/account" className="hidden text-sm hover:underline sm:inline">{user.fullName || user.userName}</Link>
+        <Link href="/app/account" className="flex items-center gap-2 text-sm hover:underline" aria-label="Hồ sơ cá nhân"><ConnectedAvatar userId={user.userId} name={user.fullName||user.userName} size={28}/><span className="hidden sm:inline">{user.fullName||user.userName}</span></Link>
         <Btn variant="subtle" onClick={logout} disabled={pending}><LogOut />{pending ? 'Đang thoát…' : 'Đăng xuất'}</Btn>
       </div>
     </header>

@@ -119,6 +119,7 @@ export function useMemberWrite(actorId: number, projectId: number) {
           queryClient.invalidateQueries({ queryKey: candidateKey(actorId, projectId), refetchType: 'none' }),
           queryClient.invalidateQueries({ queryKey: ['connected', 'issue-refs', actorId, projectId] }),
           queryClient.invalidateQueries({ queryKey: ['connected','lookups',actorId] }),
+          queryClient.invalidateQueries({ queryKey: ['connected','avatars',actorId,projectId] }),
           queryClient.invalidateQueries({ queryKey: projectKeys.list(actorId) }),
           queryClient.invalidateQueries({ queryKey: projectKeys.detail(actorId, projectId) }),
         ]);

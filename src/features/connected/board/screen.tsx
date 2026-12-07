@@ -1,4 +1,5 @@
 'use client';
+import {ConnectedAvatar} from '../avatars/avatar';
 import {BoardLanes} from './lanes';
 import {PriorityBadge} from '../display-badges';
 import {SelectField} from '@/components/project-ui/select-field';
@@ -187,7 +188,7 @@ function SelectedBoard({projectId,boardId,sprintId,catalogFailed,reloadCatalog}:
                 {editable&&<DropdownMenu><DropdownMenuTrigger asChild><Btn size="icon" variant="subtle" disabled={busy} className="size-6" aria-label={`Thao tác ${card.issue.issueKey}`}><MoreHorizontal/></Btn></DropdownMenuTrigger><DropdownMenuContent><DropdownMenuItem onSelect={()=>setSelected(card.issue.issueId)}>Xem chi tiết</DropdownMenuItem><DropdownMenuItem onSelect={()=>void requestMove(card)}>Chuyển tới…</DropdownMenuItem></DropdownMenuContent></DropdownMenu>}
               </div>
               {view.epics.has(card.issue.issueId) && <div className="mt-2"><EpicBadge epic={view.epics.get(card.issue.issueId)} onOpen={setSelected} /></div>}
-              <div className="mt-3 flex items-center gap-2"><TypeIcon icon={card.issue.issueTypeName.toLowerCase()} name={card.issue.issueTypeName}/><button className="text-xs font-medium text-[#44546f] hover:underline" onClick={()=>setSelected(card.issue.issueId)}>{card.issue.issueKey}</button><span className="ml-auto"/><PointsBadge points={card.issue.storyPoints}/><Avatar name={card.issue.assigneeName} size={28}/></div>
+              <div className="mt-3 flex items-center gap-2"><TypeIcon icon={card.issue.issueTypeName.toLowerCase()} name={card.issue.issueTypeName}/><button className="text-xs font-medium text-[#44546f] hover:underline" onClick={()=>setSelected(card.issue.issueId)}>{card.issue.issueKey}</button><span className="ml-auto"/><PointsBadge points={card.issue.storyPoints}/><ConnectedAvatar userId={card.issue.assigneeId} projectId={projectId} name={card.issue.assigneeName} size={28}/></div>
               <div className="mt-2"><PriorityBadge value={card.issue.priority}/></div>
             </article>}</Draggable>)}{drop.placeholder}{!col.shown.length&&<p className="py-6 text-center text-xs text-[#6b778c]">{view.filtered?'Không có card khớp bộ lọc':'Chưa có card trong sprint'}</p>}
           </div>}</Droppable>

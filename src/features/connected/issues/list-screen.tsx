@@ -1,4 +1,5 @@
 'use client';
+import {ConnectedAvatar} from '../avatars/avatar';
 import {useEffect,useRef,useState} from 'react';
 import {useSearchParams} from 'next/navigation';
 import Link from 'next/link';
@@ -71,7 +72,7 @@ export function IssueListScreen({projectId}:{projectId:number}){
         <td className="w-28 whitespace-nowrap py-3 pl-3 pr-1"><button className="font-medium text-[#0052cc] hover:underline" onClick={()=>setSelected(i.issueId)}>{i.issueKey}</button></td>
         <td className="min-w-[250px] max-w-[380px] py-3 pl-1 pr-3"><div className="flex items-center gap-1" style={{marginInlineStart:Math.min(depth,4)*12}}><span className="grid size-6 shrink-0 place-items-center text-[#626f86]" title={i.parentIssueId?'Công việc con của '+(keys.get(i.parentIssueId)||'công việc ngoài trang này'):undefined}>{hasChildren&&!filtered?<IssueChildrenToggle issueKey={i.issueKey} expanded={expanded.has(i.issueId)} toggle={()=>toggleChildren(i.issueId)}/>:i.parentIssueId!==null&&<CornerDownRight size={14}/>}</span><button className="text-left hover:text-[#0052cc]" onClick={()=>setSelected(i.issueId)}>{i.summary}</button></div></td>
         <td className="px-3 py-3"><span className="inline-flex items-center gap-1"><IssueType type={i.issueTypeName}/>{i.issueTypeName}</span></td><td className="px-3 py-3">{refs.data!.statuses.some(s=>s.statusId===i.statusId)?<StatusLozenge name={i.statusName} category={refs.data!.statuses.find(s=>s.statusId===i.statusId)!.statusCategory}/>:i.statusName}</td>
-        <td className="px-3 py-3"><span className="flex items-center gap-2"><Avatar name={i.assigneeName}/>{i.assigneeName||'Chưa phân công'}</span></td>
+        <td className="px-3 py-3"><span className="flex items-center gap-2"><ConnectedAvatar userId={i.assigneeId} projectId={projectId} name={i.assigneeName}/>{i.assigneeName||'Chưa phân công'}</span></td>
         <td className="max-w-48 px-3 py-3">{sprints.isPending?'Đang tải…':sprints.isError?'Chưa đọc được':sprints.data?.has(i.issueId)?<Link href={`/app/projects/${projectId}/backlog`} className="text-[#0052cc] hover:underline">{sprints.data.get(i.issueId)!.name}</Link>:<span title="Không thuộc sprint đang mở; lịch sử sprint ở Báo cáo">—</span>}</td>
         <td className="px-3 py-3"><PriorityBadge value={i.priority}/></td><td className="px-3 py-3 text-right tabular-nums">{i.storyPoints||'—'}</td>
       </tr>)}</tbody></table></div>}

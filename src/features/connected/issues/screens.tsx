@@ -1,4 +1,5 @@
 'use client';
+import {ConnectedAvatar} from '../avatars/avatar';
 import {IssueListScreen as IssuesScreen} from './list-screen';
 import {useSession} from '../session';
 import {ProjectPageHeader as PageHeading} from '../projects/page-header';
@@ -90,6 +91,7 @@ function PlanningScreen({projectId}:{projectId:number}) {
     <BacklogView data={planning.data} actions={safeActions} busy={busy} writeDisabled={!!error} showLocalErrors={false} onOpenIssue={setSelected}
       header={<PageHeading title="Backlog" description="Lập kế hoạch sprint và sắp xếp công việc." actions={<><Btn disabled={planning.isFetching||busy} onClick={()=>{void refs.refetch();void planning.refetch();}}><RefreshCw/>Tải lại</Btn>{permitted('CREATE_ISSUE')&&<Btn variant="primary" disabled={busy||!!error||!planning.data.issueTypes.length} onClick={()=>setCreate(true)}><Plus/>Tạo công việc</Btn>}</>}/>}
       moveScope={actor+':'+projectId}
+      renderAssigneeAvatar={issue=><ConnectedAvatar userId={issue.assigneeId} projectId={projectId} name={issue.assignee} size={24}/>}
       renderAssigneeFilter={(value,onChange)=><ConnectedEntityPicker className="w-full sm:w-64" kind="members" projectId={projectId} label="Lọc người phụ trách" value={value} onValueChange={onChange}
         special={[{value:'',label:'Mọi người phụ trách'},{value:'__none',label:'Chưa phân công'}]}/>}
       onCreateIssue={() => setCreate(true)}

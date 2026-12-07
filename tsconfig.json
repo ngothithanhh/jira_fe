@@ -41,7 +41,8 @@
     ".next-connected-build/types/**/*.ts",
     ".next-account-build/types/**/*.ts",
     ".next-picker-build/types/**/*.ts",
-    ".next-move-build/types/**/*.ts"
+    ".next-move-build/types/**/*.ts",
+    ".next-avatar-build/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"

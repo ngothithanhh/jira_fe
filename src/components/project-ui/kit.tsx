@@ -165,6 +165,8 @@ export function initials(name: string) {
 }
 /** name null: chưa phân công (vòng nét đứt), không gán người giả. */
 export function Avatar({ name, src, size = 24, title }: { name: string | null; src?: string | null; size?: number; title?: string }) {
+  // Ảnh hỏng quay về chữ; src mới vẫn được thử lại, không để biểu tượng ảnh lỗi xuất hiện trong danh sách.
+  const [failedSrc,setFailedSrc]=useState<string>();
   const label = title ?? name ?? 'Chưa phân công';
   const color = name ? avatarColors[[...name].reduce((t, c) => t + c.charCodeAt(0), 0) % avatarColors.length] : '';
   return (
@@ -178,7 +180,7 @@ export function Avatar({ name, src, size = 24, title }: { name: string | null; s
         name ? color : 'border border-dashed border-[#a5adba] bg-white text-[#a5adba]',
       )}
     >
-      {src ? <img src={src} alt="" className="size-full object-cover" /> : name ? initials(name) : '?'}
+      {src&&src!==failedSrc ? <img src={src} alt="" onError={()=>setFailedSrc(src)} className="size-full object-cover" /> : name ? initials(name) : '?'}
     </span>
   );
 }
