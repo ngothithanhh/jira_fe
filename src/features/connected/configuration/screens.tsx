@@ -15,15 +15,16 @@ function ReadError({error,retry}:{error:Error|null;retry:()=>void}){
 }
 const labels={TO_DO:'Chưa làm',IN_PROGRESS:'Đang làm',DONE:'Hoàn thành'};
 
-/** Gate đọc quyền quản trị thật; role project không được xem form sửa danh mục toàn hệ thống. */
+/** Gate đọc quyền quản trị thật; role project không được sửa danh mục toàn hệ thống.
+ * Layout chỉ đặt nhãn khu vực và navigation; từng trang con giữ một tiêu đề h1 riêng. */
 export function ConfigurationAdmin({children}:{children:ReactNode}){
   const gate=useConfigurationGate(),path=usePathname();
   const denied=gate.error instanceof ConnectedError&&[401,403].includes(gate.error.status);
   if(gate.isPending)return <p role="status">Đang kiểm tra quyền quản trị…</p>;
   if(denied||gate.data&&!gate.data.systemAdmin)return <StateView kind="forbidden" title="Chỉ quản trị viên hệ thống được cấu hình danh mục"/>;
   if(!gate.data)return <ReadError error={gate.error} retry={()=>void gate.refetch()}/>;
-  return <div className="space-y-6"><PageHeading title="Cấu hình hệ thống" description="Danh mục và quy tắc chuyển trạng thái dùng chung cho tất cả dự án."/>
-    <nav aria-label="Cấu hình hệ thống" className="flex flex-wrap gap-x-5 gap-y-2 border-b border-[#dfe1e6]">{[['overview','Tổng quan'],['users','Người dùng'],['roles','Vai trò & quyền'],['issue-types','Loại công việc'],['statuses','Trạng thái'],['workflows','Workflow'],['audit','Nhật ký']].map(([key,label])=><Link key={key} href={'/app/admin/'+key} aria-current={path.endsWith('/'+key)?'page':undefined} className={'pb-3 text-sm '+(path.endsWith('/'+key)?'border-b-2 border-[#0052cc] font-semibold text-[#0052cc]':'text-[#42526e]')}>{label}</Link>)}</nav>
+  return <div className="space-y-6"><p className="text-xs font-semibold text-[#44546f]">Quản trị hệ thống</p>
+    <nav aria-label="Cấu hình hệ thống" className="flex flex-wrap gap-x-5 gap-y-2 border-b border-[#dfe1e6]">{[['overview','Tổng quan'],['users','Người dùng'],['roles','Vai trò & quyền'],['issue-types','Loại công việc'],['statuses','Trạng thái'],['workflows','Quy tắc trạng thái'],['audit','Nhật ký']].map(([key,label])=><Link key={key} href={'/app/admin/'+key} aria-current={path.endsWith('/'+key)?'page':undefined} className={'pb-3 text-sm '+(path.endsWith('/'+key)?'border-b-2 border-[#0052cc] font-semibold text-[#0052cc]':'text-[#42526e]')}>{label}</Link>)}</nav>
     <ReadError error={gate.error} retry={()=>void gate.refetch()}/>{children}</div>;
 }
 

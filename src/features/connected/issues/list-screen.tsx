@@ -1,5 +1,5 @@
 'use client';
-import {useEffect,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {useSearchParams} from 'next/navigation';
 import Link from 'next/link';
 import {ArrowDown,ArrowUp,CornerDownRight,ListChecks,Plus,RefreshCw} from 'lucide-react';
@@ -20,12 +20,19 @@ import {BulkIssueDialog} from './bulk-dialog';
 import {isBulkLocked} from './bulk-model';
 import {priorities} from './contract';
 
+/** Giữ component header ổn định qua lần sort để focus bàn phím không bị mất khi query đổi. */
+function SortHeader({label,field,filters,onSort}:{label:string;field:string;filters:Filters;onSort:(field:string)=>void}){
+ return <th scope="col" aria-sort={filters.sort===field?filters.direction==='ASC'?'ascending':'descending':'none'} className="px-3 py-3"><button data-sort-field={field} className="inline-flex items-center gap-1 hover:text-[#0052cc]" onClick={()=>onSort(field)}>{label}{filters.sort===field&&(filters.direction==='ASC'?<ArrowUp size={14}/>:<ArrowDown size={14}/>)}</button></th>;
+}
+
 /** Danh sách chỉ gửi sort/filter mà API hỗ trợ; selection giữ snapshot của dòng khi chọn, xóa khi đổi phạm vi. */
 export function IssueListScreen({projectId}:{projectId:number}){
   const params=useSearchParams(),{permitted,actor,project}=useIssueContext(projectId),refs=useIssueReferences(projectId),sprints=useOpenSprintMembership(projectId);
   const [filters,setFilters]=useState<Filters>(()=>filtersFromUrl(params)),[keyword,setKeyword]=useState(''),[filtersOpen,setFiltersOpen]=useState(false);
   const [create,setCreate]=useState(false),[selected,setSelected]=useState<number|null>(null),[expanded,setExpanded]=useState<Set<number>>(new Set()),[checked,setChecked]=useState<Map<number,IssueDto>>(new Map()),[bulk,setBulk]=useState(false);
-  const issues=useIssueSearch(projectId,filters),canEdit=permitted('EDIT_ISSUE'),error=refs.error||issues.error;
+  const issues=useIssueSearch(projectId,filters),canEdit=permitted('EDIT_ISSUE'),error=refs.error||issues.error,sortFocus=useRef<string|null>(null);
+  // Query sort mới có thể thay table bằng loading. Chỉ trả focus về header nếu người dùng chưa chọn ô khác trong lúc đợi.
+  useEffect(()=>{if(!issues.isSuccess||!sortFocus.current)return;const field=sortFocus.current;sortFocus.current=null;if(document.activeElement===document.body)document.querySelector<HTMLButtonElement>('button[data-sort-field="'+field+'"]')?.focus({preventScroll:true});},[issues.isSuccess,issues.data]);
   useEffect(()=>{const timer=setTimeout(()=>setFilters(old=>old.keyword===keyword?old:{...old,keyword,page:0}),300);return()=>clearTimeout(timer);},[keyword]);
   useEffect(()=>{setChecked(new Map());},[filters]);
   useEffect(()=>{if(issues.data&&filters.page>0&&filters.page>=issues.data.totalPages)setFilters(f=>({...f,page:Math.max(0,issues.data!.totalPages-1)}));},[issues.data,filters.page]);
@@ -36,11 +43,11 @@ export function IssueListScreen({projectId}:{projectId:number}){
   useEffect(()=>{const ids=new Set(visibleIds.split(',').filter(Boolean).map(Number));setChecked(old=>[...old.keys()].every(id=>ids.has(id))?old:new Map([...old].filter(([id])=>ids.has(id))));},[visibleIds]);
   /** Đổi filter/sort về trang đầu; không sắp xếp cục bộ một trang rồi giả là toàn bộ kết quả BE. */
   function change(field:keyof Filters,value:string|number){setFilters(f=>({...f,[field]:value,page:0}));}
-  function sort(field:string){setFilters(f=>({...f,sort:field,direction:f.sort===field&&f.direction==='ASC'?'DESC':'ASC',page:0}));}
+  function sort(field:string){if(document.activeElement?.getAttribute('data-sort-field')===field)sortFocus.current=field;setFilters(f=>({...f,sort:field,direction:f.sort===field&&f.direction==='ASC'?'DESC':'ASC',page:0}));}
   function toggleRow(issue:IssueDto){setChecked(old=>{const next=new Map(old);next.has(issue.issueId)?next.delete(issue.issueId):next.set(issue.issueId,issue);return next;});}
   function toggleChildren(id:number){setExpanded(old=>{const next=new Set(old);next.has(id)?next.delete(id):next.add(id);return next;});}
   const refresh=()=>{void issues.refetch();void refs.refetch();void sprints.refetch();};
-  function SortHeader({label,field}:{label:string;field:string}){return <th scope="col" aria-sort={filters.sort===field?filters.direction==='ASC'?'ascending':'descending':'none'} className="px-3 py-3"><button className="inline-flex items-center gap-1 hover:text-[#0052cc]" onClick={()=>sort(field)}>{label}{filters.sort===field&&(filters.direction==='ASC'?<ArrowUp size={14}/>:<ArrowDown size={14}/>)}</button></th>;}
+
   return <div className="min-w-0 space-y-4"><ProjectPageHeader title="Công việc" description="Theo dõi và tìm công việc trong dự án." actions={<><Btn disabled={issues.isFetching} onClick={refresh}><RefreshCw/>Tải lại</Btn>{permitted('CREATE_ISSUE')&&<Btn variant="primary" onClick={()=>setCreate(true)}><Plus/>Tạo công việc</Btn>}</>}/>
     <div className="space-y-3 rounded-md border border-[#dcdfe4] bg-white p-3"><div className="flex flex-wrap gap-2"><TextInput aria-label="Tìm công việc" placeholder="Tìm mã hoặc tên công việc" className="min-w-48 flex-1" maxLength={200} value={keyword} onChange={e=>setKeyword(e.target.value)}/><Btn aria-expanded={filtersOpen} onClick={()=>setFiltersOpen(v=>!v)}>Bộ lọc{filtered?' · Đang áp dụng':''}</Btn><Btn onClick={()=>{setKeyword('');setFilters({...initialFilters});}}>Xóa bộ lọc</Btn></div>
       {filtersOpen&&<div className="grid gap-2 border-t pt-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -58,7 +65,7 @@ export function IssueListScreen({projectId}:{projectId:number}){
     {error?<InlineAlert tone="error">{error.message} <Btn onClick={refresh}>Thử lại</Btn></InlineAlert>:issues.isPending||!refs.data?<p role="status">Đang tải công việc…</p>:<>
       {!issues.data.items.length?<EmptyState icon={<ListChecks/>} title="Không có công việc" description="Thử đổi bộ lọc hoặc tạo công việc đầu tiên."/>:<div className="overflow-x-auto rounded-md border border-[#dcdfe4] bg-white"><table aria-label="Danh sách công việc" className="w-full min-w-[1000px] text-left text-sm"><thead className="border-b bg-[#f6f8fa] text-xs text-[#44546f]"><tr>
         {canEdit&&<th scope="col" className="w-10 px-3"><input type="checkbox" aria-label="Chọn các dòng đang hiển thị" checked={allChecked} onChange={()=>setChecked(allChecked?new Map():new Map(rows.map(({issue})=>[issue.issueId,issue])))}/></th>}
-        <SortHeader label="Mã" field="issueNumber"/><SortHeader label="Tên công việc" field="summary"/>{['Loại','Trạng thái','Người phụ trách','Sprint'].map(h=><th scope="col" className="px-3 py-3" key={h}>{h}</th>)}<SortHeader label="Ưu tiên" field="priority"/><th scope="col" className="px-3 py-3 text-right">Điểm</th>
+        <SortHeader filters={filters} onSort={sort} label="Mã" field="issueNumber"/><SortHeader filters={filters} onSort={sort} label="Tên công việc" field="summary"/>{['Loại','Trạng thái','Người phụ trách','Sprint'].map(h=><th scope="col" className="px-3 py-3" key={h}>{h}</th>)}<SortHeader filters={filters} onSort={sort} label="Ưu tiên" field="priority"/><th scope="col" className="px-3 py-3 text-right">Điểm</th>
       </tr></thead><tbody>{rows.map(({issue:i,depth,hasChildren})=><tr key={i.issueId} className="border-b last:border-0 hover:bg-[#f6f8fa]">
         {canEdit&&<td className="px-3 py-3"><input type="checkbox" aria-label={'Chọn '+i.issueKey} checked={checked.has(i.issueId)} onChange={()=>toggleRow(i)}/></td>}
         <td className="w-28 whitespace-nowrap py-3 pl-3 pr-1"><button className="font-medium text-[#0052cc] hover:underline" onClick={()=>setSelected(i.issueId)}>{i.issueKey}</button></td>

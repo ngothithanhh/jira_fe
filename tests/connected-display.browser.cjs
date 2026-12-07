@@ -9,7 +9,7 @@ try{const context=await browser.newContext({viewport:{width:1440,height:1000}});
  await page.route('**/api/backend/**',route=>{const r=route.request();if(['GET','HEAD'].includes(r.method())||/\/auth\/(login|refresh|logout)$/.test(r.url()))return route.continue();writes.push({path:new URL(r.url()).pathname,method:r.method(),body:r.postDataJSON()});return route.fulfill({status:409,contentType:'application/json',body:JSON.stringify({message:'Kiểm thử payload FE; không ghi DB'})});});
  const pm=accounts.find(a=>a.alias==='pm');await page.goto(origin+'/app/sign-in');await page.getByLabel(/^Email/).fill(pm.email);await page.getByLabel(/^Mật khẩu/).fill(pm.password);await page.getByRole('button',{name:'Đăng nhập',exact:true}).click();await page.waitForURL('**/app/projects');
  const projects=await page.evaluate(async()=>{const r=await fetch('/api/backend/lookups/projects');return r.json();});const shop=projects.items.find(p=>p.label.startsWith('SHOP'));assert.ok(shop);
- await page.goto(origin+`/app/projects/${shop.id}/issues`);
+ await page.goto(origin+`/app/projects/${shop.id}/issues`);await page.getByRole('button',{name:'Bộ lọc',exact:true}).click();
  async function choose(control,value){await control.click();await page.getByRole('option').and(page.locator('[data-value='+JSON.stringify(value)+']')).click();}
  const priority=page.getByRole('combobox',{name:'Lọc ưu tiên',exact:true});assert.equal(await priority.evaluate(el=>el.tagName),'BUTTON');
  let response=page.waitForResponse(r=>r.url().includes('/issues/search?')&&new URL(r.url()).searchParams.get('priority')==='HIGH');await choose(priority,'HIGH');assert.equal((await response).status(),200);assert.match(await priority.innerText(),/Cao/);

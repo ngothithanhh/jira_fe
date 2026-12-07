@@ -8,4 +8,6 @@ next-env.d.ts
 *.pem
 *.key
 outputs
-tests
+# Chỉ đưa unit/contract tests vào build stage; browser tests và kết quả local không đi vào image.
+tests/*
+!tests/*.test.mjs
