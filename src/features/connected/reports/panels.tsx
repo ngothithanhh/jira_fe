@@ -1,3 +1,4 @@
+import {BurndownChart} from './burndown-chart';
 import { Card, EmptyState, InlineAlert, tableClass, tdClass, thClass } from '@/components/project-ui/kit';
 import type { Burndown, ReportSprint, Summary, Velocity } from './queries';
 
@@ -10,7 +11,7 @@ const scopeColor = '#0052cc';
 function reportTime(value: string | null) {
   if (!value) return '—';
   const [date, time] = value.split('T');
-  return date.split('-').reverse().join('/') + (time ? ' ' + time.split('.')[0] : '');
+  return date.split('-').reverse().join('/') + (time ? ' ' + time.slice(0,5) : '');
 }
 
 function Stat({ label, value, count }: { label: string; value: number | null; count?: number | null }) {
@@ -55,57 +56,7 @@ export function SummaryPanel({ sprint, data }: { sprint: ReportSprint; data: Sum
   );
 }
 
-/** Dùng cùng thang giờ lịch cho mọi event để khoảng cách theo thời gian giữ đúng tỷ lệ. */
-function localTimeCoordinate(value: string) {
-  const [date, time] = value.split('T');
-  const [year, month, day] = date.split('-').map(Number);
-  const [hour, minute, second = 0] = time.split(':').map(Number);
-  return Date.UTC(year, month - 1, day, hour, minute) + second * 1000;
-}
-
-function BurndownChart({ events }: { events: Burndown['points'] }) {
-  const times = events.map((event) => localTimeCoordinate(event.recordedAt));
-  const first = times[0];
-  const last = times[times.length - 1];
-  const max = events.reduce((highest, event) => Math.max(highest, event.totalPoints, event.remainingPoints), 0);
-  const left = 72;
-  const right = 692;
-  const top = 24;
-  const bottom = 188;
-  const x = (index: number) => left + (times[index] - first) / (last - first || 1) * (right - left);
-  const y = (value: number) => bottom - value / (max || 1) * (bottom - top);
-  const series = [
-    { field: 'totalPoints', label: 'Tổng phạm vi', color: scopeColor, dash: '5 4' },
-    { field: 'remainingPoints', label: 'Điểm còn lại', color: remainingColor },
-  ] as const;
-
-  return (
-    <>
-      <div className="mb-2 flex flex-wrap gap-4 text-sm">
-        {series.map(({ label, color }) => <span key={label} style={{ color }}>{label}</span>)}
-      </div>
-      <svg role="img" aria-label="Biểu đồ bậc thang tổng phạm vi và điểm còn lại theo thời điểm" viewBox="0 0 716 232" className="block w-full min-w-[480px]">
-        <path d={'M' + left + ' ' + top + 'V' + bottom + 'H' + right} fill="none" stroke="#b3bac5" />
-        {max > 0 && <text x={left - 8} y={top + 5} textAnchor="end" fontSize="12" fill="#42526e">{max.toLocaleString('vi-VN')}</text>}
-        <text x={left - 8} y={bottom + 5} textAnchor="end" fontSize="12" fill="#42526e">0</text>
-        <text x={left} y={bottom + 24} fontSize="12" fill="#42526e">{reportTime(events[0].recordedAt)}</text>
-        {last !== first && <text x={right} y={bottom + 24} textAnchor="end" fontSize="12" fill="#42526e">{reportTime(events[events.length - 1].recordedAt)}</text>}
-        {series.map((item) => {
-          const { field, color } = item;
-          const path = events.map((event, index) => index === 0 ? 'M' + x(index) + ' ' + y(event[field]) : 'H' + x(index) + 'V' + y(event[field])).join(' ');
-          return (
-            <g key={field}>
-              <path d={path} stroke={color} strokeDasharray={'dash' in item ? item.dash : undefined} strokeWidth="2" fill="none" />
-              {events.map((event, index) => <circle key={index} cx={x(index)} cy={y(event[field])} r="2.5" fill={color} />)}
-            </g>
-          );
-        })}
-      </svg>
-    </>
-  );
-}
-
-export function BurndownPanel({ data }: { data: Burndown }) {
+export function BurndownPanel({ data, committed = null }: { data: Burndown; committed?:number|null }) {
   if (data.points.length === 0) return <EmptyState title="Chưa có lịch sử điểm sprint" description="Sprint này chưa có lịch sử điểm để vẽ biểu đồ." />;
   return (
     <div className="space-y-4">
@@ -117,7 +68,7 @@ export function BurndownPanel({ data }: { data: Burndown }) {
           Bắt đầu ghi nhận {reportTime(data.observedStart)}
           {data.finishedAt && ' · Đóng sprint ' + reportTime(data.finishedAt)}
         </p>
-        <div className="overflow-x-auto"><BurndownChart events={data.points} /></div>
+        <div className="overflow-x-auto"><BurndownChart data={data} committed={committed} /></div>
       </Card>
       <Card title="Lịch sử thay đổi">
         <div className="overflow-x-auto">
@@ -153,7 +104,7 @@ export function VelocityPanel({ rows }: { rows: Velocity[] }) {
   const max = Math.max(1, ...values.flatMap((row) => [row.commitment ?? 0, row.completion ?? 0]));
   const hasData = values.some((row) => row.commitment !== null || row.completion !== null);
   const series = [
-    { field: 'commitment', label: 'Commitment', color: scopeColor },
+    { field: 'commitment', label: 'Cam kết', color: scopeColor },
     { field: 'completion', label: 'Hoàn thành', color: '#216e4e' },
   ] as const;
 

@@ -2,7 +2,7 @@
 import {SelectField} from '@/components/project-ui/select-field';
 import {ProjectPageHeader as PageHeading} from '../projects/page-header';
 
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import type { ReactNode } from 'react';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { Btn, EmptyState, InlineAlert, TabBar } from '@/components/project-ui/kit';
@@ -57,16 +57,13 @@ export function ConnectedReports({ projectId }: { projectId: string }) {
   return <Reports key={session.data.user.userId} userId={session.data.user.userId} requestedProjectId={projectId} />;
 }
 
-/** Đọc project được chọn qua gate, giữ bộ chọn project độc lập để tìm project khác khi URL không khả dụng. */
+/** Đọc dự án từ route qua gate; đổi dự án bằng sidebar, không lặp bộ chọn trong trang báo cáo. */
 function Reports({ userId, requestedProjectId }: { userId: number; requestedProjectId: string }) {
-  const router=useRouter(),params=useSearchParams(),rawTab=params.get('tab');
+  const params=useSearchParams(),rawTab=params.get('tab');
   const tab:Tab=rawTab==='velocity'||rawTab==='burndown'?rawTab:'summary';
   const projectId=readId(requestedProjectId),project=useConnectedProject(projectId);
   return <section className="w-full min-w-0 space-y-4">
     <PageHeading title="Báo cáo Scrum" breadcrumbs={[{label:'Dự án',href:'/app/projects'},{label:'Báo cáo Scrum'}]}/>
-    <div className="max-w-sm space-y-1"><label htmlFor="report-project" className="text-sm font-medium">Dự án</label>
-      <ConnectedEntityPicker id="report-project" kind="projects" label="Dự án" value={String(projectId??'')} onValueChange={id=>router.push('/app/projects/'+id+'/reports?tab='+tab)}/>
-    </div>
     {projectId===null?<EmptyState title="Dự án không khả dụng"/>:<QueryContent query={project}>{data=><>
       <TabBar label="Loại báo cáo" value={tab} onChange={value=>replaceSelection('tab',value)} tabs={tabs}/>
       {tab==='velocity'?<ProjectVelocity userId={userId} projectId={data.project.projectId}/>:<SprintReports userId={userId} projectId={data.project.projectId} tab={tab} requestedSprintId={params.get('sprintId')}/>}
@@ -95,8 +92,9 @@ function SprintSummary({ userId, projectId, sprint }: SprintSelection) {
 }
 
 function SprintBurndown({ userId, projectId, sprint }: SprintSelection) {
-  const query = useSprintBurndown(userId, projectId, sprint.sprintId);
-  return <QueryContent query={query}>{(data) => <BurndownPanel data={data} />}</QueryContent>;
+  // Summary của chính sprint cung cấp cam kết; khi lỗi chỉ bỏ đường tham chiếu, giữ lịch sử thật.
+  const query=useSprintBurndown(userId,projectId,sprint.sprintId),summary=useSprintSummary(userId,projectId,sprint.sprintId);
+  return <QueryContent query={query}>{data=><><BurndownPanel data={data} committed={!summary.isError&&summary.data?.baselineAvailable?summary.data.committedPoints:null}/>{summary.isError&&<InlineAlert tone="error">Chưa đọc được cam kết để vẽ đường lý tưởng. <Btn onClick={()=>void summary.refetch()}>Thử lại</Btn></InlineAlert>}</>}</QueryContent>;
 }
 
 function ProjectVelocity({ userId, projectId }: ProjectSelection) {

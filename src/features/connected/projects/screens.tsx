@@ -1,4 +1,5 @@
 'use client';
+import {OverviewPanels} from './overview-panels';
 import {ProjectPageHeader as PageHeading} from './page-header';
 
 import Link from 'next/link';
@@ -65,7 +66,7 @@ export function ProjectNavigation({ id }: { id: number }) {
   if (!query.data) return null;
   return <>
     <p className="mt-3 w-full truncate px-3 pb-1 text-xs font-semibold text-[#6b778c]" title={query.data.project.projectName}>{query.data.project.projectName}</p>
-    {[{ section: 'overview', label: 'Tổng quan', Icon: Home }, { section: 'issues', label: 'Công việc', Icon: ListChecks }, { section: 'backlog', label: 'Backlog', Icon: ListTodo }, { section: 'board', label: 'Scrum board', Icon: Columns3 }, { section: 'members', label: 'Thành viên', Icon: Users }, { section: 'reports', label: 'Báo cáo Scrum', Icon: ChartNoAxesCombined }, { section: 'settings', label: 'Cài đặt', Icon: Settings2 }, ...(query.data.context.systemAdmin||query.data.context.projectPermissions.includes('UPDATE_PROJECT')?[{section:'audit',label:'Nhật ký',Icon:ListChecks}]:[])].map(({ section, label, Icon }) => {
+    {[{ section: 'overview', label: 'Tổng quan', Icon: Home }, { section: 'issues', label: 'Công việc', Icon: ListChecks }, { section: 'backlog', label: 'Backlog', Icon: ListTodo }, { section: 'board', label: 'Bảng Scrum', Icon: Columns3 }, { section: 'members', label: 'Thành viên', Icon: Users }, { section: 'reports', label: 'Báo cáo Scrum', Icon: ChartNoAxesCombined }, { section: 'settings', label: 'Cài đặt', Icon: Settings2 }, ...(query.data.context.systemAdmin||query.data.context.projectPermissions.includes('UPDATE_PROJECT')?[{section:'audit',label:'Nhật ký',Icon:ListChecks}]:[])].map(({ section, label, Icon }) => {
       const href = `/app/projects/${id}/${section}`;
       return <Link key={section} href={href} aria-current={path === href ? 'page' : undefined} className={`flex items-center gap-2 rounded-[3px] px-3 py-2 text-sm ${path === href ? 'bg-[#e9f2ff] font-medium text-[#0052cc]' : 'hover:bg-[#ebecf0]'}`}><Icon size={18} />{label}</Link>;
     })}
@@ -78,8 +79,9 @@ export function ConnectedProjectOverview() {
   const { data } = useConnectedProject(projectIdFromRoute(params.projectId));
   if (!data) return null;
   const p = data.project;
-  return <div className="space-y-6"><PageHeading title={p.projectName} description={p.description || 'Chưa có mô tả.'} breadcrumbs={[{ label: 'Dự án', href: '/app/projects' }, { label: p.projectKey }]} />
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[['Công việc', p.issueCount], ['Thành viên', p.memberCount], ['Sprint', p.sprintCount], ['Sprint đang chạy', p.activeSprintName || 'Chưa có']].map(([label, value]) => <div key={label} className="rounded-[3px] border border-[#dfe1e6] px-4 py-3"><p className="text-xs text-[#6b778c]">{label}</p><p className="mt-1 text-2xl font-medium text-[#172b4d]">{value ?? '—'}</p></div>)}</div>
+  return <div className="space-y-6"><PageHeading title="Tổng quan dự án" description="Tiến độ, công việc và hoạt động của nhóm." breadcrumbs={[{ label: 'Dự án', href: '/app/projects' }, { label: p.projectKey }]} />
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[{label:'Công việc',value:p.issueCount,href:'issues'},{label:'Thành viên',value:p.memberCount,href:'members'},{label:'Sprint',value:p.sprintCount,href:'backlog'},{label:'Sprint đang chạy',value:p.activeSprintName||'Chưa có',href:'board'}].map(({label,value,href})=><Link key={label} href={'/app/projects/'+p.projectId+'/'+href} className="min-w-0 rounded-md border border-[#dcdfe4] bg-white px-4 py-3 hover:border-[#0052cc] focus-visible:ring-2"><p className="text-sm text-[#44546f]">{label}</p><p className="mt-2 break-words text-xl font-semibold text-[#172b4d]">{value??'—'}</p></Link>)}</div>
+    <OverviewPanels projectId={p.projectId}/>
     <Card title="Thông tin dự án"><dl className="grid grid-cols-[140px_1fr] gap-3 text-sm"><dt className="text-[#6b778c]">Mã dự án</dt><dd>{p.projectKey}</dd><dt className="text-[#6b778c]">Trưởng dự án</dt><dd>{p.leader?.userName || 'Chưa có người phụ trách'}</dd><dt className="text-[#6b778c]">Mô tả</dt><dd className="whitespace-pre-wrap break-words">{p.description || 'Chưa có mô tả.'}</dd></dl></Card>
   </div>;
 }

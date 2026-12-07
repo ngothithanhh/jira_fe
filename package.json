@@ -28,7 +28,9 @@
     "test:sprint-move:browser": "node tests/connected-sprint-move.browser.cjs",
     "test:display:browser": "node tests/connected-display.browser.cjs",
     "test:board-layout:browser": "node tests/connected-board-layout.browser.cjs",
-    "test:audit-ui:browser": "node tests/connected-audit-ui.browser.cjs"
+    "test:audit-ui:browser": "node tests/connected-audit-ui.browser.cjs",
+    "test:ui-refresh": "node --experimental-strip-types --test tests/ui-refresh.test.mjs",
+    "test:reports-ui:browser": "node tests/connected-reports-ui.browser.cjs"
   },
   "author": {
     "name": "Sanidhya Kumar Verma",

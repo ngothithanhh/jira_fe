@@ -40,3 +40,9 @@ export function planningIssue(issue: IssueDto, statuses: StatusDto[]): PlanningI
 export function assertProject(issue: { projectId: number }, projectId: number) {
   if (issue.projectId !== projectId) throw new Error('Dữ liệu không thuộc dự án đang mở.');
 }
+
+/** Link từ Tổng quan dùng ID người phụ trách thật; bỏ ID không hợp lệ thay vì truyền thẳng vào API. */
+export function filtersFromUrl(params:{get:(name:string)=>string|null}):Filters{
+ const assignee=params.get('assigneeId')||'';
+ return {...initialFilters,assignee:/^[1-9]\d*$/.test(assignee)&&Number(assignee)<=2147483647?assignee:''};
+}

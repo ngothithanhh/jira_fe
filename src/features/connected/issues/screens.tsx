@@ -4,7 +4,7 @@ import {PriorityBadge} from '../display-badges';
 import {SelectField} from '@/components/project-ui/select-field';
 import {ProjectPageHeader as PageHeading} from '../projects/page-header';
 import { useEffect, useState } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useSearchParams } from 'next/navigation';
 import { CornerDownRight, ListChecks, Plus, RefreshCw } from 'lucide-react';
 import { Btn, EmptyState, InlineAlert, Pagination, TextInput, Avatar, StatusLozenge } from '@/components/project-ui/kit';
 import { BacklogView } from '@/features/backlog/components/backlog-view';
@@ -15,7 +15,7 @@ import { projectIdFromRoute } from '../projects/model';
 import { useProjectMutationScope } from '../projects/queries';
 import { completeConnectedMutation } from '../client';
 import { priorities } from './contract';
-import { initialFilters, type Filters, type IssueDto } from './model';
+import { initialFilters, filtersFromUrl, type Filters, type IssueDto } from './model';
 import { useIssueContext, useIssueReferences, useIssueSearch, useIssueWrite, usePlanning } from './queries';
 import { CreateIssue, IssuePanel } from './panel';
 import { SprintDialog, type SprintDialogSelection } from './sprint-dialog';
@@ -33,7 +33,8 @@ export function ConnectedIssueScreen({ backlog = false }: { backlog?: boolean })
 /** Danh sách dùng API search; filter thay đổi reset về trang đầu, xóa trang cuối điều chỉnh theo tổng trang BE. */
 function IssuesScreen({projectId}:{projectId:number}) {
   const { permitted,project } = useIssueContext(projectId);
-  const [filters,setFilters] = useState<Filters>(initialFilters);
+  const params=useSearchParams();
+  const [filters,setFilters] = useState<Filters>(()=>filtersFromUrl(params));
   const [keyword,setKeyword] = useState('');
   const [create,setCreate] = useState(false);
   const [expandedIssues, setExpandedIssues] = useState<Set<number>>(new Set());

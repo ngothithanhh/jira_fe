@@ -25,7 +25,7 @@ export function auditDayGroups(rows:AuditEntry[]){
 function IssueTarget({row,actor,onOpen}:{row:AuditEntry;actor:number;onOpen:(projectId:number,issueId:number)=>void}){
   const element=useRef<HTMLSpanElement>(null),[visible,setVisible]=useState(false),project=useConnectedProject(row.projectId);
   useEffect(()=>{const node=element.current;if(!node)return;const observer=new IntersectionObserver(([entry])=>{if(entry.isIntersecting)setVisible(true);},{rootMargin:'160px'});observer.observe(node);return()=>observer.disconnect();},[]);
-  const context=project.data?.context,allowed=!!context&&!project.isError&&(context.systemAdmin||context.projectPermissions.includes('VIEW_ISSUE'));
+  const context=project.data?.context,allowed=!!context&&!project.isError&&(context.systemAdmin||context.projectPermissions.includes('VIEW_PROJECT'));
   const issue=useQuery({queryKey:['connected','audit-target',actor,row.projectId,row.entityId],enabled:visible&&allowed,retry:false,staleTime:60000,
     queryFn:({signal})=>connectedReadForActor(actor,signal,async()=>{const dto=await connectedRequest<IssueDto>('issues/'+row.entityId,{signal},false);assertProject(dto,row.projectId!);if(dto.issueId!==row.entityId)throw Error('Công việc không khớp nhật ký.');return {key:dto.issueKey,id:dto.issueId,projectId:dto.projectId};})});
   return <span ref={element}>{issue.data&&allowed&&!issue.isError?<button type="button" className="rounded px-1 font-semibold text-[#0052cc] hover:underline" onClick={()=>onOpen(issue.data.projectId,issue.data.id)}>{issue.data.key}</button>:<span className="text-xs text-[#44546f]">{issue.isFetching?'Đang đọc mã công việc…':'Chi tiết công việc không khả dụng'}</span>}</span>;
