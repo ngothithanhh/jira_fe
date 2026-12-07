@@ -55,11 +55,16 @@ function ProjectBoard({projectId}:{projectId:number}){
   </>;
 }
 
-/** Modal nằm ngoài selected board để đổi catalog sau xóa không cắt mất callback completion. */
+/** Modal giữ snapshot khi tải lại sau lưu. Đang đọc dữ liệu/quyền chỉ khóa ghi, không được coi là đọc lỗi. */
 function ConfigurationLoader({projectId,snapshot,selected,onClose,onDeleted}:{projectId:number;snapshot:BoardDto;selected:boolean;onClose:()=>void;onDeleted:()=>void}){
   const data=useConnectedBoardData(projectId,snapshot.boardId,null);
-  const {permitted}=useIssueContext(projectId);
-  return <BoardConfiguration projectId={projectId} board={data.data?.board||snapshot} cards={data.data?.cards||[]} readFailed={!!data.error||!data.data||data.isFetching||!permitted('MANAGE_BOARD')} selected={selected} onClose={onClose} onDeleted={onDeleted}/>;
+  const {permitted,project}=useIssueContext(projectId);
+  // projectId là dự án trên URL; snapshot.boardId là board đang mở. Refetch sau PATCH không đổi hai ID này.
+  const readPending=data.isPending||data.isFetching||project.isPending||project.isFetching;
+  const readFailed=!!data.error||project.isError||(!project.isPending&&!permitted('MANAGE_BOARD'));
+  // Thử lại chỉ đọc board và quyền của cùng dự án; không gửi lại PATCH đã lưu thành công.
+  const retryRead=()=>{void Promise.allSettled([data.refetch(),project.refetch()]);};
+  return <BoardConfiguration projectId={projectId} board={data.data?.board||snapshot} cards={data.data?.cards||[]} readFailed={readFailed} readPending={readPending} onRetryRead={retryRead} selected={selected} onClose={onClose} onDeleted={onDeleted}/>;
 }
 
 type Pending={card:CardDto;columnId?:number;index?:number;allowed:StatusDto[]};

@@ -18,6 +18,7 @@
     "test:issues:browser": "node tests/connected-issues.browser.cjs",
     "test:create-assignee:browser": "node tests/connected-create-assignee.browser.cjs",
     "test:board:browser": "node tests/connected-board.browser.cjs",
+    "test:board-refresh:browser": "node tests/connected-board-refresh.browser.cjs",
     "test:members:browser": "node tests/connected-members.browser.cjs",
     "test:notifications-reports:browser": "node tests/connected-notifications-reports.browser.cjs",
     "test:profile-project-layout:browser": "node tests/connected-profile-project-layout.browser.cjs",
