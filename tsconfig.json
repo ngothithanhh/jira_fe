@@ -39,7 +39,8 @@
     "**/*.mts",
     "next.config.mjs",
     ".next-connected-build/types/**/*.ts",
-    ".next-account-build/types/**/*.ts"
+    ".next-account-build/types/**/*.ts",
+    ".next-picker-build/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"

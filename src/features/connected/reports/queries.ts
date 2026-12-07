@@ -3,6 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { ConnectedError, connectedRequest, hasPendingLogout, withSessionLock } from '../client';
 import type { AccountContext } from '../session';
+import type { LookupPage } from '../lookups/contract';
 
 type SprintState = 'FUTURE' | 'ACTIVE' | 'CLOSED';
 
@@ -85,6 +86,16 @@ function useReportQuery<T>(userId: number, scope: (string | number)[], path: str
     networkMode: 'always',
     refetchOnReconnect: true,
   });
+}
+
+/** Lookup vẫn dùng khóa phiên của báo cáo; selectedId ngoài project/state sẽ không có selected. */
+export function useReportSprintSelection(userId:number,projectId:number,raw:string|null) {
+  const valid=raw!==null&&/^[1-9]\d*$/.test(raw)&&Number(raw)<=2147483647;
+  return useReportQuery<LookupPage>(userId,[projectId,'sprint-selection',raw??'default'],`projects/${projectId}/lookups/sprints?size=1&state=STARTED${valid?'&selectedId='+raw:''}`);
+}
+/** Khi trình bày summary cần ngày của đúng sprint đã chọn; không tải lịch sử toàn project. */
+export function useReportSprintDetail(userId:number,projectId:number,sprintId:number) {
+  return useReportQuery<ReportSprint>(userId,[projectId,'sprint-detail',sprintId],'sprints/'+sprintId);
 }
 
 export function useReportProjects(userId: number) {

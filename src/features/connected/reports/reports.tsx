@@ -6,7 +6,9 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import { Btn, EmptyState, InlineAlert, PageHeading, SelectInput, TabBar } from '@/components/project-ui/kit';
 import { ConnectedError } from '../client';
 import { useSession } from '../session';
-import { useProjectVelocity, useReportProjects, useReportSprints, useSprintBurndown, useSprintSummary, type ReportSprint } from './queries';
+import { useConnectedProject } from '../projects/queries';
+import { ConnectedEntityPicker } from '../lookups/picker';
+import { useProjectVelocity, useReportSprintDetail, useReportSprintSelection, useSprintBurndown, useSprintSummary, type ReportSprint } from './queries';
 import { BurndownPanel, SummaryPanel, VelocityPanel } from './panels';
 
 type Tab = 'summary' | 'burndown' | 'velocity';
@@ -53,93 +55,41 @@ export function ConnectedReports({ projectId }: { projectId: string }) {
   return <Reports key={session.data.user.userId} userId={session.data.user.userId} requestedProjectId={projectId} />;
 }
 
+/** Đọc project được chọn qua gate, giữ bộ chọn project độc lập để tìm project khác khi URL không khả dụng. */
 function Reports({ userId, requestedProjectId }: { userId: number; requestedProjectId: string }) {
-  const router = useRouter();
-  const params = useSearchParams();
-  const rawTab = params.get('tab');
-  const tab: Tab = rawTab === 'velocity' || rawTab === 'burndown' ? rawTab : 'summary';
-  const projectId = readId(requestedProjectId);
-  const projects = useReportProjects(userId);
-
-  return (
-    <section className="mx-auto max-w-6xl space-y-4">
-      <PageHeading title="Báo cáo Scrum" breadcrumbs={[{ label: 'Dự án', href: '/app/projects' }, { label: 'Báo cáo Scrum' }]} />
-      <QueryContent query={projects}>
-        {(items) => {
-          const project = items.find((item) => item.projectId === projectId);
-          return (
-            <>
-              {items.length > 0 && (
-                <div className="max-w-sm space-y-1">
-                  <label htmlFor="report-project" className="text-sm font-medium">Dự án</label>
-                  <SelectInput
-                    id="report-project"
-                    value={project?.projectId ?? ''}
-                    onChange={(event) => router.push('/app/projects/' + event.target.value + '/reports?tab=' + tab)}
-                  >
-                    {!project && <option value="" disabled>Chọn dự án</option>}
-                    {items.map((item) => <option key={item.projectId} value={item.projectId}>{item.projectKey} · {item.projectName}</option>)}
-                  </SelectInput>
-                </div>
-              )}
-              {!project ? (
-                <EmptyState title="Dự án không khả dụng" description="Dự án không tồn tại hoặc tài khoản hiện tại không có quyền xem." />
-              ) : (
-                <>
-                  <TabBar label="Loại báo cáo" value={tab} onChange={(value) => replaceSelection('tab', value)} tabs={tabs} />
-                  {tab === 'velocity'
-                    ? <ProjectVelocity userId={userId} projectId={project.projectId} />
-                    : <SprintReports userId={userId} projectId={project.projectId} tab={tab} requestedSprintId={params.get('sprintId')} />}
-                </>
-              )}
-            </>
-          );
-        }}
-      </QueryContent>
-    </section>
-  );
+  const router=useRouter(),params=useSearchParams(),rawTab=params.get('tab');
+  const tab:Tab=rawTab==='velocity'||rawTab==='burndown'?rawTab:'summary';
+  const projectId=readId(requestedProjectId),project=useConnectedProject(projectId);
+  return <section className="mx-auto max-w-6xl space-y-4">
+    <PageHeading title="Báo cáo Scrum" breadcrumbs={[{label:'Dự án',href:'/app/projects'},{label:'Báo cáo Scrum'}]}/>
+    <div className="max-w-sm space-y-1"><label htmlFor="report-project" className="text-sm font-medium">Dự án</label>
+      <ConnectedEntityPicker id="report-project" kind="projects" label="Dự án" value={String(projectId??'')} onValueChange={id=>router.push('/app/projects/'+id+'/reports?tab='+tab)}/>
+    </div>
+    {projectId===null?<EmptyState title="Dự án không khả dụng"/>:<QueryContent query={project}>{data=><>
+      <TabBar label="Loại báo cáo" value={tab} onChange={value=>replaceSelection('tab',value)} tabs={tabs}/>
+      {tab==='velocity'?<ProjectVelocity userId={userId} projectId={data.project.projectId}/>:<SprintReports userId={userId} projectId={data.project.projectId} tab={tab} requestedSprintId={params.get('sprintId')}/>}
+    </>}</QueryContent>}
+  </section>;
 }
 
-function SprintReports({ userId, projectId, tab, requestedSprintId }: ProjectSelection & { tab: 'summary' | 'burndown'; requestedSprintId: string | null }) {
-  const sprints = useReportSprints(userId, projectId);
-  return (
-    <QueryContent query={sprints}>
-      {(items) => {
-        const options = items.filter((item) => item.projectId === projectId && item.state !== 'FUTURE').sort((a, b) =>
-          Number(b.state === 'ACTIVE') - Number(a.state === 'ACTIVE')
-          || (b.endDate ?? '').localeCompare(a.endDate ?? '')
-          || b.sprintId - a.sprintId,
-        );
-        if (options.length === 0) return requestedSprintId === null
-          ? <EmptyState title="Chưa có sprint đã bắt đầu" />
-          : <EmptyState title="Sprint trên URL không khả dụng" description="Dự án chưa có sprint đã bắt đầu để chọn." />;
-        const sprint = requestedSprintId === null ? options[0] : options.find((item) => item.sprintId === readId(requestedSprintId));
-        return (
-          <div className="space-y-4">
-            <div className="max-w-sm space-y-1">
-              <label htmlFor="report-sprint" className="text-sm font-medium">Sprint</label>
-              <SelectInput id="report-sprint" value={sprint?.sprintId ?? ''} onChange={(event) => replaceSelection('sprintId', event.target.value)}>
-                {!sprint && <option value="" disabled>Chọn sprint</option>}
-                {options.map((item) => (
-                  <option key={item.sprintId} value={item.sprintId}>
-                    {item.sprintName} ({item.state === 'ACTIVE' ? 'đang diễn ra' : 'đã đóng'})
-                  </option>
-                ))}
-              </SelectInput>
-            </div>
-            {!sprint ? <InlineAlert tone="warning">Sprint trên URL không khả dụng cho dự án này. Vui lòng chọn sprint.</InlineAlert>
-              : tab === 'summary' ? <SprintSummary userId={userId} projectId={projectId} sprint={sprint} />
-              : <SprintBurndown userId={userId} projectId={projectId} sprint={sprint} />}
-          </div>
-        );
-      }}
-    </QueryContent>
-  );
+/** Một trang một option mặc định; ID trên URL được kiểm riêng, không tìm trong trang đầu rồi tự fallback. */
+function SprintReports({ userId,projectId,tab,requestedSprintId }:ProjectSelection&{tab:'summary'|'burndown';requestedSprintId:string|null}) {
+  const sprints=useReportSprintSelection(userId,projectId,requestedSprintId);
+  return <QueryContent query={sprints}>{data=>{
+    const selected=requestedSprintId===null?data.items[0]:data.selected;
+    const sprint:ReportSprint|undefined=selected?{sprintId:selected.id,projectId,sprintName:selected.label,state:selected.state as ReportSprint['state'],startDate:null,endDate:null}:undefined;
+    return <div className="space-y-4"><div className="max-w-sm space-y-1"><label htmlFor="report-sprint" className="text-sm font-medium">Sprint</label>
+      <ConnectedEntityPicker id="report-sprint" kind="sprints" state="STARTED" projectId={projectId} label="Sprint" value={requestedSprintId??String(sprint?.sprintId??'')} onValueChange={id=>replaceSelection('sprintId',id)}/>
+    </div>
+    {!sprint?(requestedSprintId===null?<EmptyState title="Chưa có sprint đã bắt đầu"/>:<InlineAlert tone="warning">Sprint trên URL không khả dụng cho dự án này. Vui lòng chọn sprint.</InlineAlert>)
+      :tab==='summary'?<SprintSummary userId={userId} projectId={projectId} sprint={sprint}/>:<SprintBurndown userId={userId} projectId={projectId} sprint={sprint}/>}
+    </div>;
+  }}</QueryContent>;
 }
 
 function SprintSummary({ userId, projectId, sprint }: SprintSelection) {
-  const query = useSprintSummary(userId, projectId, sprint.sprintId);
-  return <QueryContent query={query}>{(data) => <SummaryPanel sprint={sprint} data={data} />}</QueryContent>;
+  const query=useSprintSummary(userId,projectId,sprint.sprintId),detail=useReportSprintDetail(userId,projectId,sprint.sprintId);
+  return <QueryContent query={detail}>{actual=><QueryContent query={query}>{data=><SummaryPanel sprint={actual} data={data}/>}</QueryContent>}</QueryContent>;
 }
 
 function SprintBurndown({ userId, projectId, sprint }: SprintSelection) {

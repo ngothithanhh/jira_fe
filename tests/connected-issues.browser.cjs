@@ -12,6 +12,21 @@ const shop=credentials.projects.find((p)=>p.key==='SHOP');
 const admin=credentials.users.find((u)=>u.role==='SYSTEM_ADMIN');
 const dev=credentials.users.find((u)=>u.role==='DEVELOPER');
 const tag='E2E'+Date.now().toString(36).toUpperCase();
+
+/** Điều khiển bộ chọn theo ID thật; các selector trạng thái/ưu tiên cố định vẫn dùng selectOption. */
+async function chooseEntity(page,control,value) {
+  await control.click();
+  const list=page.getByRole('listbox');
+  for(let n=0;n<100;n++) {
+    const option=list.locator('[role="option"][data-value="'+value+'"]');
+    if(await option.count()){await option.click();return;}
+    const more=page.getByRole('button',{name:'Tải thêm kết quả',exact:true});
+    if(await more.count()&&await more.isEnabled()){await more.click();await page.waitForTimeout(150);}
+    else await page.waitForTimeout(100);
+  }
+  throw Error('Không tìm thấy đối tượng trong picker');
+}
+
 async function assertEventually(check) {
   let last;
   for(let n=0;n<100;n++){try {await check();return;} catch(e){last=e;} await new Promise((r)=>setTimeout(r,100));}
@@ -85,7 +100,7 @@ const ok=(r)=>{assert.ok(r.status>=200&&r.status<300,JSON.stringify(r));return r
     await page.getByText('Đã lưu thông tin công việc',{exact:true}).waitFor();
     issue=ok(await request(page,`issues/${issue.issueId}`));assert.equal(issue.storyPoints,8);assert.equal(issue.summary,tag+' Thanh toán đã sửa');
     check('create double submit sends one request; detail metadata persists through API and reload');
-    await panel.getByLabel('Người phụ trách',{exact:true}).selectOption(String(dev.id));
+    await chooseEntity(page,panel.getByLabel('Người phụ trách',{exact:true}),String(dev.id));
     await panel.getByLabel('Chuyển trạng thái',{exact:true}).selectOption(String(workflow.progress.statusId));
     await panel.getByLabel(/^Mô tả/).fill('Lưu cùng người phụ trách và trạng thái');
     const combined=page.waitForResponse((response)=>response.request().method()==='PUT' && response.url().endsWith('/api/backend/issues/'+issue.issueId));
@@ -109,7 +124,7 @@ const ok=(r)=>{assert.ok(r.status>=200&&r.status<300,JSON.stringify(r));return r
       if(r.method()==='PUT'&&r.url().includes(`/issues/${issue.issueId}/status?`))statusWrites++;};
     page.on('request',watchPartial);
     await panel.getByLabel(/^Mô tả/).fill('Thông tin đã lưu trước lỗi phân công');
-    await panel.getByLabel('Người phụ trách',{exact:true}).selectOption('');
+    await chooseEntity(page,panel.getByLabel('Người phụ trách',{exact:true}),'');
     await panel.getByLabel('Chuyển trạng thái',{exact:true}).selectOption(String(workflow.done.statusId));
     await page.route(`**/api/backend/issues/${issue.issueId}/assign`,r=>r.fulfill({status:503,contentType:'application/json',body:'{"message":"Phân công tạm ngắt"}'}));
     await panel.getByRole('button',{name:'Lưu thay đổi',exact:true}).click();
@@ -128,7 +143,7 @@ const ok=(r)=>{assert.ok(r.status>=200&&r.status<300,JSON.stringify(r));return r
     await assertEventually(async()=>assert.ok(await panel.getByRole('button',{name:'Hủy thay đổi',exact:true}).isDisabled()));
     assert.equal(ok(await request(page,`issues/${issue.issueId}`)).assigneeId,null);assert.equal(metadataWrites,1);
     page.off('request',watchPartial);
-    await panel.getByLabel('Người phụ trách',{exact:true}).selectOption(String(dev.id));
+    await chooseEntity(page,panel.getByLabel('Người phụ trách',{exact:true}),String(dev.id));
     const reassign=page.waitForResponse(r=>r.request().method()==='PUT'&&r.url().includes(`/issues/${issue.issueId}/assign?`));
     await panel.getByRole('button',{name:'Lưu thay đổi',exact:true}).click();assert.equal((await reassign).status(),200);
     await assertEventually(async()=>assert.ok(await panel.getByRole('button',{name:'Hủy thay đổi',exact:true}).isDisabled()));
@@ -182,7 +197,7 @@ const ok=(r)=>{assert.ok(r.status>=200&&r.status<300,JSON.stringify(r));return r
     await page.getByLabel('Tìm công việc',{exact:true}).fill(tag);await page.getByLabel('Số dòng mỗi trang').selectOption('10');await filteredPage;
     await page.getByText('1–10 / 12 kết quả',{exact:true}).waitFor();
     await page.getByRole('button',{name:'Trang sau',exact:true}).click();await page.getByText('11–12 / 12 kết quả',{exact:true}).waitFor();
-    await page.getByLabel('Lọc người phụ trách').selectOption(String(dev.id));await page.getByText('1–1 / 1 kết quả',{exact:true}).waitFor();
+    await chooseEntity(page,page.getByRole('combobox',{name:'Lọc người phụ trách',exact:true}),String(dev.id));await page.getByText('1–1 / 1 kết quả',{exact:true}).waitFor();
     await page.screenshot({path:path.join(output,'issues-filtered.png'),fullPage:true});
     assert.equal((await request(page,`projects/${shop.id}/issues/search?size=0`)).status,400);
     check('server search/filter/pagination counts match real rows; filter resets page and invalid size is rejected');
@@ -275,7 +290,7 @@ const ok=(r)=>{assert.ok(r.status>=200&&r.status<300,JSON.stringify(r));return r
     await createChild.getByLabel(/^Mô tả/).fill('Mô tả công việc con từ Backlog.');
     assert.equal(await createChild.getByLabel('Ngày bắt đầu',{exact:true}).count(),0);
     assert.equal(await createChild.getByLabel('Ngày kết thúc',{exact:true}).count(),0);
-    await createChild.getByLabel('Công việc cha',{exact:true}).selectOption(String(parent.issueId));
+    await chooseEntity(page,createChild.getByLabel('Công việc cha',{exact:true}),String(parent.issueId));
     const childSaved=page.waitForResponse((r)=>r.request().method()==='POST'&&r.url().endsWith('/api/backend/issues'));
     await createChild.getByRole('button',{name:'Tạo công việc',exact:true}).click();
     const child=await (await childSaved).json();

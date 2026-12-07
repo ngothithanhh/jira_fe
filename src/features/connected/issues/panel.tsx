@@ -6,8 +6,9 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '
 import { connectedRequest } from '../client';
 import { priorities } from './contract';
 import type { IssueDto, References, StatusDto } from './model';
-import { useIssueContext, useIssueDetail, useIssueParentOptions, useIssueReferences, useIssueWrite } from './queries';
+import { useIssueContext, useIssueDetail, useIssueReferences, useIssueWrite } from './queries';
 import { IssueCollaboration } from '../collaboration/section';
+import { ConnectedEntityPicker } from '../lookups/picker';
 
 type Draft = { summary: string; description: string; priority: string; storyPoints: number };
 const draftOf = (i: IssueDto): Draft => ({
@@ -26,17 +27,9 @@ function IssueFields({ draft, change, disabled, points = false }: { draft: Draft
 
 /** Chọn công việc cha trong cùng dự án. */
 function ParentPicker({ projectId, value, onChange, disabled }: { projectId: number; value: string; onChange: (id: string) => void; disabled: boolean }) {
-  const query = useIssueParentOptions(projectId);
-  const [selected,setSelected] = useState<IssueDto | undefined>();
-  const options = [...new Map(query.data?.pages.flatMap((page) => page.items.map((issue) => [issue.issueId, issue] as const))).values()];
-  if (selected && !options.some((i) => i.issueId === selected.issueId)) options.unshift(selected);
-  return <div className="space-y-2">
-    {query.isError && <InlineAlert tone="error">{query.error.message} <Btn type="button" disabled={disabled}
-      onClick={() => void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch())}>Thử lại</Btn></InlineAlert>}
-    <Field label="Công việc cha">{(p) => <SelectInput {...p} value={value} disabled={disabled} onChange={(e) => { onChange(e.target.value); setSelected(options.find((i) => String(i.issueId) === e.target.value)); }}><option value="">Không có</option>{options.map((i) => <option key={i.issueId} value={i.issueId}>{i.issueKey} · {i.summary}</option>)}</SelectInput>}</Field>
-    {query.hasNextPage && !query.isFetchNextPageError && <Btn type="button" disabled={disabled || query.isFetching}
-      onClick={() => void query.fetchNextPage()}>Tải thêm công việc cha</Btn>}
-  </div>;
+  // Chỉ đọc trang issue phù hợp từ khóa; nhãn cha đã chọn được giữ riêng khi tìm tiếp hoặc tải trang khác.
+  return <Field label="Công việc cha">{p=><ConnectedEntityPicker {...p} kind="parents" projectId={projectId} label="Công việc cha" value={value}
+    onValueChange={onChange} disabled={disabled} special={[{value:'',label:'Không có'}]}/>}</Field>;
 }
 
 /** Tạo một issue trong project đã qua gate; reporter/status/mã do backend cấp trong transaction hiện có. */
@@ -167,7 +160,8 @@ function IssueEditor({ projectId, issue, refs, onClose, reload, onBusy, readFail
     {!canEdit && <InlineAlert>Chỉ xem. Bạn không có quyền sửa công việc trong dự án này.</InlineAlert>}
     <form className="space-y-4" onSubmit={save}>
       <IssueFields draft={draft} change={setDraft} points disabled={!canEdit || busy} />
-      <Field label="Người phụ trách">{(p) => <SelectInput {...p} value={assignee} disabled={!canEdit || busy} onChange={(e) => setAssignee(e.target.value)}><option value="">Chưa phân công</option>{issue.assigneeId && !refs.members.some((m) => m.userId === issue.assigneeId) && <option value={issue.assigneeId}>{issue.assigneeName} (không còn trong nhóm)</option>}{refs.members.map((m) => <option key={m.userId} value={m.userId}>{m.fullName || m.userName}</option>)}</SelectInput>}</Field>
+      <Field label="Người phụ trách">{p=><ConnectedEntityPicker {...p} kind="members" projectId={projectId} label="Người phụ trách" value={assignee}
+        selectedLabel={issue.assigneeName||undefined} onValueChange={setAssignee} disabled={!canEdit||busy} special={[{value:'',label:'Chưa phân công'}]}/>}</Field>
       {canEdit && <div className="space-y-2">
         <Field label="Chuyển trạng thái">{(p) => <SelectInput {...p} value={target} disabled={busy || transitions.isFetching || transitions.isError}
           onChange={(e) => setTarget(e.target.value)}>

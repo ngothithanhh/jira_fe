@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { DragDropContext, Draggable, Droppable, type DropResult } from '@hello-pangea/dnd';
 import {
   ArrowDown,
@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { LocalEntityPicker } from '@/components/project-ui/entity-picker';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -64,6 +65,7 @@ export function BacklogView({
   notify = true,
   writeDisabled = false,
   onManageSprint,
+  renderAssigneeFilter,
 }: {
   data: PlanningData;
   actions: PlanningActions;
@@ -74,6 +76,7 @@ export function BacklogView({
   notify?: boolean;
   writeDisabled?: boolean;
   onManageSprint?: (sprintId: number, operation: 'edit' | 'delete') => void;
+  renderAssigneeFilter?: (value:string,onChange:(value:string)=>void) => ReactNode;
 }) {
   const [search, setSearch] = useState('');
   const [person, setPerson] = useState('');
@@ -83,6 +86,8 @@ export function BacklogView({
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [dialog, setDialog] = useState<'issue' | 'sprint' | null>(null);
   const [complete, setComplete] = useState<PlanningSprint | null>(null);
+  const [completeTarget,setCompleteTarget]=useState('');
+  const [sprintSearch,setSprintSearch]=useState('');
   const allIssues = [...data.sprints.flatMap((sprint) => sprint.issues), ...data.backlog];
   const issueKeys = new Map(allIssues.map((issue) => [issue.id, issue.key]));
   const selected = allIssues.find((issue) => issue.id === selectedId);
@@ -96,7 +101,8 @@ export function BacklogView({
   const filtered = !!search.trim() || !!person || unfinishedOnly;
   const visible = (issue: PlanningIssue) =>
     (!search.trim() || normalized(`${issue.key} ${issue.title}`).includes(normalized(search.trim()))) &&
-    (!person || (person === '__none' ? !issue.assignee : issue.assignee === person)) &&
+    // Connected lọc theo users.user_id để hai người trùng tên không bị gộp; preview cũ vẫn lọc theo tên.
+    (!person || (person === '__none' ? !issue.assigneeId&&!issue.assignee : renderAssigneeFilter?String(issue.assigneeId)===person:issue.assignee === person)) &&
     (!unfinishedOnly || !done(issue));
   const groups = [
     ...data.sprints.map((sprint) => ({
@@ -209,18 +215,9 @@ export function BacklogView({
             </span>
           )}
         </div>
-        <select
-          aria-label="Lọc người phụ trách"
-          value={person}
-          onChange={(event) => setPerson(event.target.value)}
-          className="h-8 max-w-[180px] rounded-[3px] border border-transparent bg-white px-2 text-[13px] outline-none hover:bg-[#ebecf0] focus:border-blue-400"
-        >
-          <option value="">Người phụ trách</option>
-          <option value="__none">Chưa phân công</option>
-          {people.map((name) => (
-            <option key={name}>{name}</option>
-          ))}
-        </select>
+        {renderAssigneeFilter?renderAssigneeFilter(person,setPerson):<LocalEntityPicker label="Lọc người phụ trách" value={person} onValueChange={setPerson} className="w-full sm:w-64"
+          options={[{value:'',label:'Người phụ trách'},{value:'__none',label:'Chưa phân công'},...people.map(name=>({value:name,label:name}))]}/>}
+
         <button
           onClick={() => setUnfinishedOnly((value) => !value)}
           aria-pressed={unfinishedOnly}
@@ -311,7 +308,7 @@ export function BacklogView({
                         variant="secondary"
                         className={secondaryAction}
                         size="xs"
-                        onClick={() => setComplete(sprint)}
+                        onClick={() => {setCompleteTarget('');setComplete(sprint);}}
                         disabled={busy || !permissions.sprint}
                       >
                         Hoàn tất sprint
@@ -445,7 +442,7 @@ export function BacklogView({
                                     {issue.points || '—'}
                                   </span>
                                   <Person name={issue.assignee} small />
-                                  <DropdownMenu>
+                                  <DropdownMenu onOpenChange={()=>setSprintSearch('')}>
                                     <DropdownMenuTrigger asChild>
                                       <button
                                         className="rounded p-1 text-[#758195] hover:bg-slate-200"
@@ -472,7 +469,8 @@ export function BacklogView({
                                           Đưa về backlog
                                         </DropdownMenuItem>
                                       ) : (
-                                        data.sprints.map((target) => (
+                                        <div><div className="p-2"><input type="search" aria-label="Tìm sprint đích" placeholder="Tìm sprint…" value={sprintSearch} onChange={e=>setSprintSearch(e.target.value)} onKeyDown={e=>e.stopPropagation()} className={fieldClass}/></div><div className="max-h-60 overflow-y-auto">
+                                        {data.sprints.filter(s=>normalized(s.name).includes(normalized(sprintSearch))).map((target) => (
                                           <DropdownMenuItem
                                             disabled={!permissions.sprint || busy}
                                             key={target.id}
@@ -485,7 +483,7 @@ export function BacklogView({
                                           >
                                             Chuyển tới {target.name}
                                           </DropdownMenuItem>
-                                        ))
+                                        ))}</div></div>
                                       )}
                                     </DropdownMenuContent>
                                   </DropdownMenu>
@@ -636,16 +634,9 @@ export function BacklogView({
             </p>
             <label className="text-xs font-medium">
               Chuyển công việc chưa hoàn thành
-              <select name="target" className={`${fieldClass} mt-2`}>
-                <option value="">Product backlog</option>
-                {data.sprints
-                  .filter((sprint) => sprint.id !== complete?.id && sprint.state === 'FUTURE')
-                  .map((sprint) => (
-                    <option key={sprint.id} value={sprint.id}>
-                      {sprint.name}
-                    </option>
-                  ))}
-              </select>
+              <LocalEntityPicker name="target" label="Chuyển công việc chưa hoàn thành" value={completeTarget} onValueChange={setCompleteTarget}
+                options={[{value:'',label:'Product backlog'},...data.sprints.filter(s=>s.id!==complete?.id&&s.state==='FUTURE').map(s=>({value:String(s.id),label:s.name}))]}/>
+
             </label>
             <DialogFooter className="mt-6">
               <Button

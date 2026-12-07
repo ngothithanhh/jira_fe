@@ -12,6 +12,7 @@ import { verificationBackend } from './registration/server.ts';
 import { invitationBackend, invitationRoute } from './invitations/server.ts';
 
 import {auditRoute} from './audit/contract.ts';
+import {lookupRoute} from './lookups/contract.ts';
 
 const ACCESS = 'jira_access';
 const REFRESH = 'jira_refresh';
@@ -100,6 +101,10 @@ export async function backendRoute(request: Request, path: string[]) {
   let adminUser: AdminUserAction | null;
   try { const query=new URL(request.url).searchParams; issue = issueRoute(route, request.method, query); board = boardRoute(route, request.method, query); collaboration=collaborationRoute(route,request.method,query); configuration=configurationRoute(route,request.method,query); adminUser=adminUserRoute(route,request.method,query); }
   catch (error) { return failure(400, (error as Error).message); }
+  // Lookup chỉ là GET theo whitelist; các tham số actor/URL lạ bị loại trước khi gọi BE.
+  let lookup:string|null;
+  try { lookup=lookupRoute(route,request.method,new URL(request.url).searchParams); }
+  catch(error) { return failure(400,(error as Error).message); }
   const authAction = request.method === 'POST' && /^auth\/(login|refresh|logout)$/.test(route);
   const projectItem = /^projects\/([1-9]\d*)$/.exec(route);
   if (projectItem && Number(projectItem[1]) > 2147483647) return failure(400, 'ID dự án không hợp lệ.');
@@ -115,7 +120,7 @@ export async function backendRoute(request: Request, path: string[]) {
     || validRouteId(/^sprints\/project\/(\d+)$/.exec(route)?.[1])
     || validRouteId(/^sprints\/(\d+)\/reports\/(summary|burndown)$/.exec(route)?.[1])
   );
-  const readAction = notificationRead || reportRead
+  const readAction = lookup!==null || notificationRead || reportRead
     || (request.method === 'GET' && (['auth/me', 'account/context', 'projects/getList', 'admin/overview'].includes(route) || !!projectItem));
   const accountWrite = request.method === 'PATCH' && route === 'account/profile' ? 'profile'
     : request.method === 'POST' && route === 'account/password' ? 'password' : null;
@@ -126,8 +131,8 @@ export async function backendRoute(request: Request, path: string[]) {
   if ((authAction || notificationMutation || projectWrite || accountWrite || issue?.write || board?.write || collaboration?.write || configuration?.write || adminUser?.write || adminRole?.write || (member && member !== 'roles')) && !trustedOrigin(request)) return failure(403, 'Nguồn yêu cầu không hợp lệ.');
 
   // Chỉ chuyển query projectId hợp lệ; không chuyển actorId hoặc URL upstream từ người gọi.
-  let suffix = audit?.suffix || issue?.suffix || board?.suffix || collaboration?.suffix || configuration?.suffix || adminUser?.suffix || '';
-  if (!audit && !issue && !board && !collaboration && !configuration && !adminUser && !adminRole && !notificationRead && !notificationMutation && !reportRead && route !== 'account/context' && new URL(request.url).searchParams.size) return failure(400, 'Tham số không hợp lệ.');
+  let suffix = lookup ?? (audit?.suffix || issue?.suffix || board?.suffix || collaboration?.suffix || configuration?.suffix || adminUser?.suffix || '');
+  if (lookup===null && !audit && !issue && !board && !collaboration && !configuration && !adminUser && !adminRole && !notificationRead && !notificationMutation && !reportRead && route !== 'account/context' && new URL(request.url).searchParams.size) return failure(400, 'Tham số không hợp lệ.');
   if (route === 'account/context') {
     const query = new URL(request.url).searchParams;
     if ([...query.keys()].some((key) => key !== 'projectId')) return failure(400, 'Tham số không hợp lệ.');

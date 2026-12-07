@@ -15,6 +15,7 @@ import type {IssueDto,StatusDto} from '../issues/model';
 import {boardDataKey,useConnectedBoardData,useConnectedBoards} from './queries';
 import {allowedBoardTargets,boardSprintIssueIds,buildBoardView,emptyFilter,isEpicType,placeBoardCard,toGlobalBoardPosition,type BoardDto,type CardDto,type BoardData} from './model';
 import {BoardConfiguration,CreateBoard} from './configuration';
+import {ConnectedEntityPicker} from '../lookups/picker';
 
 /** Remount toàn bộ board khi đổi project để draft/ID cột của project trước không đi theo URL mới. */
 export function ConnectedBoardScreen(){
@@ -24,7 +25,7 @@ export function ConnectedBoardScreen(){
 
 /** Selector chỉ nhận ID thật trong catalog; query ID lạ báo lỗi, không tự mở một board/sprint khác. */
 function ProjectBoard({projectId}:{projectId:number}){
-  const catalog=useConnectedBoards(projectId);const context=useIssueContext(projectId);const params=useSearchParams();const router=useRouter();const pathname=usePathname();
+  const params=useSearchParams();const catalog=useConnectedBoards(projectId,params.has('boardId')?projectIdFromRoute(params.get('boardId')||''):undefined,params.has('sprintId')?projectIdFromRoute(params.get('sprintId')||''):undefined);const context=useIssueContext(projectId);const router=useRouter();const pathname=usePathname();
   const [creating,setCreating]=useState(false);const [config,setConfig]=useState<BoardDto|null>(null);
   const change=(key:string,value:string|null)=>{const next=new URLSearchParams(params.toString());if(value===null)next.delete(key);else next.set(key,value);router.replace(pathname+(next.size?'?'+next.toString():''),{scroll:false});};
   const boards=catalog.data?.boards||[];const sprints=catalog.data?.sprints.filter((s)=>s.state!=='FUTURE')||[];
@@ -36,7 +37,10 @@ function ProjectBoard({projectId}:{projectId:number}){
   return <>
     <PageHeading title={board?.boardName||'Scrum board'} description={context.project.data?.project.projectName} actions={<><Btn disabled={catalog.isFetching} onClick={()=>void catalog.refetch()}><RefreshCw/>Tải lại danh sách</Btn>{context.permitted('MANAGE_BOARD')&&<><Btn onClick={()=>setCreating(true)}><Plus/>Tạo board</Btn>{board&&<Btn onClick={()=>setConfig(board)}><Settings2/>Cấu hình board</Btn>}</>}</>}/>
     {catalog.error&&<InlineAlert tone="error">{catalog.error.message} Dữ liệu đang hiển thị là lần tải trước.</InlineAlert>}
-    {!!boards.length&&<div className="mb-4 flex flex-wrap gap-2"><SelectInput className="w-auto max-w-full" aria-label="Chọn board" value={boardId??''} onChange={(e)=>change('boardId',e.target.value)}>{invalidBoard&&<option value={boardId??''}>Board không hợp lệ</option>}{boards.map((b)=><option key={b.boardId} value={b.boardId}>{b.boardName}</option>)}</SelectInput><SelectInput className="w-auto max-w-full" aria-label="Chọn sprint" value={sprintId??''} onChange={(e)=>change('sprintId',e.target.value)}><option value="" disabled>Chọn sprint đã bắt đầu</option>{sprints.map((s)=><option key={s.sprintId} value={s.sprintId}>{s.sprintName}{s.state==='ACTIVE'?' (đang diễn ra)':' (đã đóng)'}</option>)}</SelectInput></div>}
+    <div className="mb-4 flex flex-wrap gap-2">
+      <ConnectedEntityPicker className="w-full sm:w-72" kind="boards" projectId={projectId} label="Chọn board" value={String(boardId??'')} selectedLabel={board?.boardName} onValueChange={id=>change('boardId',id)}/>
+      <ConnectedEntityPicker className="w-full sm:w-80" kind="sprints" state="STARTED" projectId={projectId} label="Chọn sprint" value={String(sprintId??'')} selectedLabel={sprints.find(s=>s.sprintId===sprintId)?.sprintName} onValueChange={id=>change('sprintId',id)}/>
+    </div>
     {invalidBoard||invalidSprint?<InlineAlert tone="error">Board/sprint không tồn tại trong dự án hoặc chưa được bắt đầu. <LinkBtn href={pathname}>Mở board mặc định</LinkBtn></InlineAlert>
       :board?<SelectedBoard key={`${board.boardId}:${sprintId}`} projectId={projectId} boardId={board.boardId} sprintId={sprintId} catalogFailed={!!catalog.error}/>
       :<EmptyState title="Dự án chưa có Scrum board" description="Tạo board rồi ánh xạ trạng thái vào các cột để theo dõi sprint."/>}
@@ -158,7 +162,7 @@ function SelectedBoard({projectId,boardId,sprintId,catalogFailed}:{projectId:num
   }
   return <>
     <div className="mb-4 flex flex-wrap gap-2"><TextInput className="w-full sm:w-60" aria-label="Tìm trên board" placeholder="Tìm mã hoặc tên công việc" value={filter.keyword} maxLength={200} onChange={(e)=>setFilter({...filter,keyword:e.target.value})}/>
-      <SelectInput className="w-auto max-w-full" aria-label="Lọc người phụ trách trên board" value={filter.assignee} onChange={(e)=>setFilter({...filter,assignee:e.target.value})}><option value="">Mọi người phụ trách</option><option value="none">Chưa phân công</option>{refs.data?.members.map((m)=><option key={m.userId} value={m.userId}>{m.fullName||m.userName}</option>)}</SelectInput>
+      <ConnectedEntityPicker className="w-full sm:w-64" kind="members" projectId={projectId} label="Lọc người phụ trách trên board" value={filter.assignee} onValueChange={id=>setFilter({...filter,assignee:id})} special={[{value:'',label:'Mọi người phụ trách'},{value:'none',label:'Chưa phân công'}]}/>
       <SelectInput className="w-auto" aria-label="Lọc loại trên board" value={filter.typeId} onChange={(e)=>setFilter({...filter,typeId:e.target.value})}><option value="">Mọi loại</option>{refs.data?.types.filter((t)=>!isEpicType(t.issueTypeName)).map((t)=><option key={t.issueTypeId} value={t.issueTypeId}>{t.issueTypeName}</option>)}</SelectInput>
       {view.filtered&&<Btn variant="link" onClick={()=>setFilter(emptyFilter)}>Xóa bộ lọc</Btn>}<Btn className="ml-auto" disabled={busy||query.isFetching} onClick={()=>{void query.refetch();void refs.refetch();}}><RefreshCw/>Tải lại board</Btn>
     </div>

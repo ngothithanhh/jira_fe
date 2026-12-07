@@ -15,6 +15,7 @@ import { initialFilters, type Filters, type IssueDto } from './model';
 import { useIssueContext, useIssueReferences, useIssueSearch, useIssueWrite, usePlanning } from './queries';
 import { CreateIssue, IssuePanel } from './panel';
 import { SprintDialog, type SprintDialogSelection } from './sprint-dialog';
+import { ConnectedEntityPicker } from '../lookups/picker';
 import { useSprintWrite } from './sprint-write';
 
 /** Route ID lấy từ projects.project_id; key remount form khi đổi project để không giữ draft/mutation của dự án trước. */
@@ -58,7 +59,8 @@ function IssuesScreen({projectId}:{projectId:number}) {
       <TextInput aria-label="Tìm công việc" placeholder="Tìm mã hoặc tên công việc" maxLength={200} value={keyword} onChange={(e) => setKeyword(e.target.value)} />
       <SelectInput aria-label="Lọc trạng thái" value={filters.statusId} onChange={(e) => change('statusId',e.target.value)}><option value="">Mọi trạng thái</option>{refs.data?.statuses.map((s) => <option key={s.statusId} value={s.statusId}>{s.statusName}</option>)}</SelectInput>
       <SelectInput aria-label="Lọc loại công việc" value={filters.typeId} onChange={(e) => change('typeId',e.target.value)}><option value="">Mọi loại công việc</option>{refs.data?.types.map((t) => <option key={t.issueTypeId} value={t.issueTypeId}>{t.issueTypeName}</option>)}</SelectInput>
-      <SelectInput aria-label="Lọc người phụ trách" value={filters.assignee} onChange={(e) => change('assignee',e.target.value)}><option value="">Mọi người phụ trách</option><option value="unassigned">Chưa phân công</option>{refs.data?.members.map((m) => <option key={m.userId} value={m.userId}>{m.fullName || m.userName}</option>)}</SelectInput>
+      <ConnectedEntityPicker kind="members" projectId={projectId} label="Lọc người phụ trách" value={filters.assignee} onValueChange={id=>change('assignee',id)}
+        special={[{value:'',label:'Mọi người phụ trách'},{value:'unassigned',label:'Chưa phân công'}]}/>
       <SelectInput aria-label="Lọc ưu tiên" value={filters.priority} onChange={(e) => change('priority',e.target.value)}><option value="">Mọi ưu tiên</option>{priorities.map((p) => <option key={p}>{p}</option>)}</SelectInput>
       <SelectInput aria-label="Sắp xếp công việc" value={`${filters.sort}:${filters.direction}`} onChange={(e) => { const [sort,direction] = e.target.value.split(':'); setFilters((f) => ({...f,sort,direction,page:0})); }}><option value="createdAt:DESC">Mới tạo trước</option><option value="updatedAt:DESC">Mới cập nhật trước</option><option value="issueNumber:ASC">Mã tăng dần</option><option value="summary:ASC">Tên A–Z</option></SelectInput>
     </div>
@@ -149,6 +151,8 @@ function PlanningScreen({projectId}:{projectId:number}) {
     <div className="mb-3 flex justify-end"><Btn disabled={planning.isFetching || busy} onClick={() => { void refs.refetch(); void planning.refetch(); }}><RefreshCw />Tải lại</Btn></div>
     {(write.error || localError || sprintWrite.uncertain && !sprintDialog) && <div className="mb-4"><InlineAlert tone="error">{write.error || localError || sprintWrite.error || 'Chưa xác nhận được kết quả sửa hoặc xóa sprint. Hãy tải lại trang.'}</InlineAlert></div>}
     <BacklogView data={planning.data} actions={safeActions} busy={busy} writeDisabled={!!error} notify={false} onOpenIssue={setSelected}
+      renderAssigneeFilter={(value,onChange)=><ConnectedEntityPicker className="w-full sm:w-64" kind="members" projectId={projectId} label="Lọc người phụ trách" value={value} onValueChange={onChange}
+        special={[{value:'',label:'Mọi người phụ trách'},{value:'__none',label:'Chưa phân công'}]}/>}
       onCreateIssue={() => setCreate(true)}
       onManageSprint={sprintWrite.uncertain ? undefined : openSprintDialog}
       permissions={{create:!error && permitted('CREATE_ISSUE'),edit:!error && canEdit,sprint:!error && canSprint,rank:!error && (canEdit || canSprint)}} />

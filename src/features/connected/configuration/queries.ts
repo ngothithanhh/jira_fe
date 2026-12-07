@@ -50,7 +50,7 @@ export function useConfiguration<K extends keyof Catalog>(kind:K,projectId?:numb
 export function useConfigurationWrite(projectId?:number){
   const session=useSession(),actor=session.data?.user.userId,client=useQueryClient(),capture=useProjectMutationScope();
   const locked=useRef(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[uncertain,setUncertain]=useState(false);
-  const domains=new Set(['configuration','config-gate','issue-refs','issue','issues','planning','board','board-catalog','transitions','project','projects','reports']);
+  const domains=new Set(['configuration','config-gate','issue-refs','issue','issues','planning','board','board-catalog','transitions','project','projects','reports','lookups']);
   const affected=(q:{queryKey:readonly unknown[]})=>{
     const key=q.queryKey;if(key[0]!=='connected'||key[2]!==actor||typeof key[1]!=='string'||!domains.has(key[1]))return false;
     if(projectId===undefined)return true;

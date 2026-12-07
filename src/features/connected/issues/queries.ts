@@ -1,12 +1,12 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { completeConnectedMutation, connectedMutation, connectedReadForActor, connectedRequest, ConnectedError } from '../client';
 import { useSession } from '../session';
 import { projectTypeFrom } from '../configuration/contract';
 import { useConnectedProject, useProjectMutationScope } from '../projects/queries';
-import { assertProject, initialFilters, planningIssue, searchQuery, type Filters, type IssueDto, type IssuePage, type References, type SprintDto, type StatusDto, type TypeDto, type MemberDto } from './model';
+import { assertProject, planningIssue, searchQuery, type Filters, type IssueDto, type IssuePage, type References, type SprintDto, type StatusDto, type TypeDto } from './model';
 import type { PlanningData } from '../../backlog/types';
 
 /** Mọi cache dùng actor/project; thay phiên sẽ hủy request và xóa cache qua ConnectedProvider. */
@@ -23,12 +23,12 @@ export function useIssueReferences(projectId: number) {
   const { actor, enabled } = useIssueContext(projectId);
   return useQuery({ queryKey: ['connected','issue-refs',actor,projectId], enabled, retry: false,
     queryFn: async ({ signal }): Promise<References> => {
-      const [statuses,types,members] = await Promise.all([
+      // Người phụ trách có lookup riêng theo từ khóa; reference nhẹ không tải toàn bộ thành viên nữa.
+      const [statuses,types] = await Promise.all([
         connectedRequest<StatusDto[]>('issue-statuses',{signal}),
         connectedRequest<TypeDto[]>(`projects/${projectId}/issue-types`,{signal}),
-        connectedRequest<MemberDto[]>(`projects/${projectId}/members`,{signal}),
       ]);
-      return { statuses,types:types.map(projectTypeFrom),members };
+      return { statuses,types:types.map(projectTypeFrom),members:[] };
     } });
 }
 
@@ -40,20 +40,6 @@ export function useIssueSearch(projectId: number, filters: Filters) {
       const result = await connectedRequest<IssuePage>(`projects/${projectId}/issues/search?${searchQuery(filters)}`,{signal});
       result.items.forEach((i) => assertProject(i,projectId)); return result;
     } });
-}
-
-export function useIssueParentOptions(projectId: number) {
-  const { actor, enabled } = useIssueContext(projectId);
-  return useInfiniteQuery({
-    queryKey: ['connected', 'issues', actor, projectId, 'parents'], enabled, retry: false, initialPageParam: 0,
-    queryFn: async ({ pageParam, signal }) => {
-      const query = searchQuery({ ...initialFilters, page: pageParam, size: 100, sort: 'issueNumber', direction: 'DESC' });
-      const result = await connectedRequest<IssuePage>('projects/' + projectId + '/issues/search?' + query, { signal });
-      result.items.forEach((issue) => assertProject(issue, projectId));
-      return result;
-    },
-    getNextPageParam: (lastPage) => lastPage.page + 1 < lastPage.totalPages ? lastPage.page + 1 : undefined,
-  });
 }
 
 /** Detail kiểm project sau quyền BE; ID cùng số ở route khác không được trình bày trong project hiện tại. */
@@ -111,7 +97,7 @@ export function useIssueWrite(projectId: number) {
   const [error,setError] = useState('');
   const refresh = async () => {
     // Issue/sprint/config thay đổi phải làm mới cả board, kể cả khi người dùng đang mở nó ở màn khác cùng cache.
-    await Promise.all(['issues','issue','planning','projects','project','board','board-catalog','reports','notifications'].map((domain) => client.invalidateQueries({
+    await Promise.all(['issues','issue','planning','projects','project','board','board-catalog','reports','notifications','lookups'].map((domain) => client.invalidateQueries({
       predicate: (q) => q.queryKey[0] === 'connected' && q.queryKey[1] === domain && q.queryKey[2] === actor
         && (domain === 'projects' || domain === 'notifications' || q.queryKey[3] === projectId),
     })));

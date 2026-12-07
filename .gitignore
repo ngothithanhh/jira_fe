@@ -17,6 +17,7 @@
 /.next/
 /.next-connected-build/
 /.next-account-build/
+/.next-picker-build/
 /out/
 
 # production

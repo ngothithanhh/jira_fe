@@ -9,7 +9,7 @@ import type { AccountContext } from '../session';
 import type { SprintDto } from './model';
 import { validateSprintDates, type SprintPatch } from './sprint-contract';
 
-const projectDomains = new Set(['project', 'planning', 'issues', 'issue', 'board', 'board-catalog', 'sprint', 'reports']);
+const projectDomains = new Set(['project', 'planning', 'issues', 'issue', 'board', 'board-catalog', 'sprint', 'reports', 'lookups']);
 const refreshOnConflict = new Set([403, 404, 409]);
 // Một lần tải trang giữ khóa cho cả khi người dùng rời Backlog rồi quay lại bằng điều hướng nội bộ.
 const uncertainScopes = new Set<string>();

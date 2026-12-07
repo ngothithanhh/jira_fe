@@ -111,6 +111,7 @@ export function useMemberWrite(actorId: number, projectId: number) {
           queryClient.invalidateQueries({ queryKey: [...memberKey(actorId, projectId), 'list'] }),
           queryClient.invalidateQueries({ queryKey: candidateKey(actorId, projectId), refetchType: 'none' }),
           queryClient.invalidateQueries({ queryKey: ['connected', 'issue-refs', actorId, projectId] }),
+          queryClient.invalidateQueries({ queryKey: ['connected','lookups',actorId] }),
           queryClient.invalidateQueries({ queryKey: projectKeys.list(actorId) }),
           queryClient.invalidateQueries({ queryKey: projectKeys.detail(actorId, projectId) }),
         ]);
@@ -119,7 +120,7 @@ export function useMemberWrite(actorId: number, projectId: number) {
         // Request ghi đã thành công nhưng không probe được actor: bỏ cache liên quan ở trạng thái stale,
         // không refetch bằng cookie có thể đã đổi và không mở submit để người dùng gửi lại việc đã commit.
         if(current()) {
-          await Promise.all(['members','issue-refs','projects','project'].map(domain=>queryClient.invalidateQueries({
+          await Promise.all(['members','issue-refs','projects','project','lookups'].map(domain=>queryClient.invalidateQueries({
             predicate:q=>q.queryKey[0]==='connected'&&q.queryKey[1]===domain&&q.queryKey[2]===actorId&&(domain==='projects'||q.queryKey[3]===projectId),
             refetchType:'none',
           })));

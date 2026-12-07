@@ -1,0 +1,52 @@
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
+const accounts=JSON.parse(fs.readFileSync(process.env.PICKER_CREDENTIALS,'utf8')).accounts;
+const fixture=JSON.parse(fs.readFileSync(process.env.PICKER_FIXTURE,'utf8')),base=process.env.PICKER_ORIGIN||'http://127.0.0.1:3135';
+assert.equal(base,'http://127.0.0.1:3135','QA-only write test; never target production');
+const output=process.env.PICKER_OUTPUT;fs.mkdirSync(output,{recursive:true});
+const checks=[],errors=[],pass=s=>{checks.push(s);console.log('PASS '+s);};
+async function eventually(fn){let last;for(let n=0;n<90;n++){try{return await fn();}catch(e){last=e;}await new Promise(r=>setTimeout(r,100));}throw last;}
+async function login(p,alias){const u=accounts.find(x=>x.alias===alias);await p.goto(base+'/app/sign-in');await p.getByLabel(/^Email/).fill(u.email);await p.getByLabel(/^Mật khẩu/).fill(u.password);await p.getByRole('button',{name:'Đăng nhập',exact:true}).click();await p.waitForURL('**/app/projects');}
+async function api(p,route,method='GET',body){return p.evaluate(async({route,method,body})=>{const r=await fetch('/api/backend/'+route,{method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});const text=await r.text();return {status:r.status,data:text?JSON.parse(text):null};},{route,method,body});}
+const ok=r=>{assert.ok(r.status>=200&&r.status<300,'HTTP '+r.status);return r.data;};
+async function open(p,label){await p.getByRole('combobox',{name:label,exact:true}).click();return p.getByRole('searchbox',{name:'Tìm '+label.toLowerCase(),exact:true});}
+async function find(p,label,text,optionName){const search=await open(p,label);await search.fill(text);const option=p.getByRole('option',{name:optionName,exact:false});await option.waitFor();await eventually(async()=>assert.equal(await p.getByRole('status').filter({hasText:'Đang tìm…'}).count(),0));return option;}
+(async()=>{const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH});let p;
+try{
+ const c=await browser.newContext({viewport:{width:1440,height:1000}});p=await c.newPage();p.on('pageerror',e=>errors.push(e.message));await login(p,'pm');
+ // Backlog cần đầy đủ kế hoạch để reorder; chỉ audit các màn selector không cần tải cả catalog.
+ const requests=[];p.on('request',r=>{if(r.url().includes('/api/backend/')&&!p.url().includes('/backlog'))requests.push(r.url());});
+ await p.goto(base+`/app/projects/${fixture.project_id}/issues`);await p.getByRole('heading',{name:'Công việc',exact:true}).waitFor();
+ await p.getByRole('button',{name:'Tạo công việc',exact:true}).click();const modal=p.getByRole('dialog',{name:'Tạo công việc',exact:true});
+ const search=await open(p,'Công việc cha');const parents=p.getByRole('listbox',{name:'Công việc cha',exact:true});await eventually(async()=>assert.equal(await parents.getByRole('option').count(),21));
+ await p.getByRole('button',{name:'Tải thêm kết quả',exact:true}).click();await eventually(async()=>assert.equal(await parents.getByRole('option').count(),41));
+ await search.fill('Tài khoản và trải nghiệm khách hàng');await p.getByRole('option',{name:/SHOP-1 · Tài khoản/}).waitFor();await search.press('ArrowDown');await search.press('ArrowDown');await search.press('Enter');
+ await eventually(async()=>assert.match(await modal.getByRole('combobox',{name:'Công việc cha',exact:true}).innerText(),/SHOP-1/));
+ const title='Picker QA UI '+Date.now();await modal.getByLabel(/^Tên công việc/).fill(title);const created=p.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/api/backend/issues'));await modal.getByRole('button',{name:'Tạo công việc',exact:true}).click();const saved=await (await created).json();assert.equal(saved.parentIssueId,1);pass('parent search/page20/load-more/keyboard and correct saved parent beyond initial page');
+ await p.getByLabel('Tìm công việc',{exact:true}).fill(title);await p.getByRole('button',{name:saved.issueKey,exact:true}).click();
+ const member=await find(p,'Người phụ trách','qa.member059',/Nguyễn Văn An/);await member.click();
+ await eventually(async()=>assert.match(await p.getByRole('combobox',{name:'Người phụ trách',exact:true}).innerText(),/Nguyễn Văn An/));
+ await open(p,'Người phụ trách');const emptyResponse=p.waitForResponse(r=>r.url().includes('/lookups/members?')&&r.url().includes('no-such-member'));await p.getByRole('searchbox',{name:'Tìm người phụ trách',exact:true}).fill('no-such-member');assert.equal((await(await emptyResponse).json()).totalItems,0);
+ await eventually(async()=>assert.equal(await p.getByRole('listbox',{name:'Người phụ trách',exact:true}).getByRole('option').count(),2));await p.keyboard.press('Escape');
+ assert.match(await p.getByRole('combobox',{name:'Người phụ trách',exact:true}).innerText(),/Nguyễn Văn An/);
+ await p.getByRole('button',{name:'Lưu thay đổi',exact:true}).click();await eventually(async()=>assert.equal(ok(await api(p,'issues/'+saved.issueId)).assigneeId,fixture.member_id));pass('duplicate names distinguished by username; selection persists through empty search and assignment saves exact user ID');
+ await p.keyboard.press('Escape');await p.goto(base+`/app/projects/${fixture.project_id}/issues`);
+ await p.route('**/api/backend/projects/*/lookups/members?*',route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({message:'Không tải được bộ chọn QA'})}));
+ await open(p,'Lọc người phụ trách');await p.getByRole('alert').filter({hasText:'Không tải được bộ chọn QA'}).waitFor();assert.equal(await p.getByText('Không có kết quả phù hợp.',{exact:true}).count(),0);
+ await p.unroute('**/api/backend/projects/*/lookups/members?*');await p.getByRole('button',{name:'Thử lại',exact:true}).click();await p.getByRole('option',{name:'Mọi người phụ trách',exact:true}).waitFor();await p.keyboard.press('Escape');pass('lookup error stays explicit; retry recovers without fake empty results');
+ await p.goto(base+`/app/projects/${fixture.project_id}/backlog`);await(await find(p,'Lọc người phụ trách','qa.member059',/Nguyễn Văn An/)).click();
+ await p.getByRole('button',{name:new RegExp(saved.issueKey+' '+title)}).waitFor();pass('Backlog assignee filter searches membership and matches user ID rather than duplicate full name');
+ await p.goto(base+`/app/projects/${fixture.project_id}/board`);await p.locator('article[aria-label^="Card "]').first().waitFor();await(await find(p,'Chọn board','Picker QA board 45','Picker QA board 45')).click();await p.waitForURL('**/board?boardId='+fixture.board_id);await eventually(async()=>assert.match(await p.getByRole('combobox',{name:'Chọn board',exact:true}).innerText(),/45/));await p.reload();await p.getByRole('heading',{name:'Picker QA board 45',exact:true}).waitFor();pass('board lookup outside first page persists in URL and after F5');
+ await p.getByRole('button',{name:'Cấu hình board',exact:true}).click();const configuration=p.getByRole('dialog',{name:'Cấu hình board',exact:true});const renamed='Picker QA board renamed '+Date.now();await configuration.getByLabel(/^Tên board/).fill(renamed);await configuration.getByRole('button',{name:'Lưu tên board',exact:true}).click();await eventually(async()=>assert.equal(ok(await api(p,'boards/'+fixture.board_id)).boardName,renamed));await configuration.getByRole('button',{name:'Đóng',exact:true}).last().click();
+ await eventually(async()=>assert.equal((await p.getByRole('combobox',{name:'Chọn board',exact:true}).innerText()).trim(),renamed));await open(p,'Chọn board');await p.getByRole('option',{name:renamed,exact:false,selected:true}).waitFor();await p.keyboard.press('Escape');
+ // Khôi phục fixture để script có thể chạy lại; riêng test đã chứng minh cache nhãn được refresh sau mutation UI.
+ ok(await api(p,'boards/'+fixture.board_id,'PATCH',{boardName:'Picker QA board 45'}));pass('renaming board through UI refreshes picker selected label and pins selection outside page');
+ await p.goto(base+`/app/projects/${fixture.project_id}/reports`);await(await find(p,'Sprint','Picker QA sprint 25','Picker QA sprint 25')).click();await eventually(async()=>assert.match(p.url(),/sprintId=/));await p.reload();await eventually(async()=>assert.match(await p.getByRole('combobox',{name:'Sprint',exact:true}).innerText(),/25/));
+ const projectOption=await find(p,'Dự án','QAP45',/QAP45/);await projectOption.click();await p.getByRole('heading',{name:'Báo cáo Scrum',exact:true}).waitFor();await eventually(async()=>assert.match(await p.getByRole('combobox',{name:'Dự án',exact:true}).innerText(),/QAP45/));pass('closed sprint and project lookup outside initial page remain scoped and selectable');
+ await p.setViewportSize({width:390,height:844});await open(p,'Dự án');assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await p.screenshot({path:path.join(output,'mobile-picker.png'),fullPage:true});await p.keyboard.press('Escape');
+ assert.ok(!requests.some(url=>/\/members$|\/boards\/project\/|\/sprints\/project\//.test(url)),'Picker screens should not fetch whole membership/board/sprint catalogs');pass('mobile picker fits viewport and selector screens use bounded lookup sources');
+ await p.setViewportSize({width:1440,height:1000});await p.goto(base+`/app/projects/${fixture.project_id}/issues`);await(await find(p,'Lọc người phụ trách','qa.member059',/Nguyễn Văn An/)).click();await p.screenshot({path:path.join(output,'member-picker.png'),fullPage:true});
+ // Đổi phiên trong tab khác; request đang cũ không được đưa nhãn người thuộc SHOP sang phiên outsider.
+ await open(p,'Lọc người phụ trách');const other=await c.newPage();await login(other,'outsider');await p.reload();await p.getByText('Bạn không có quyền xem dự án này',{exact:true}).waitFor();assert.equal((await api(p,`projects/${fixture.project_id}/lookups/members`)).status,403);pass('replacement account cannot retain or read foreign project lookup');await other.close();
+ assert.deepEqual(errors,[]);fs.writeFileSync(path.join(output,'results.json'),JSON.stringify({checks,errors},null,2));await c.close();
+}catch(e){if(p){await p.screenshot({path:path.join(output,'failure.png'),fullPage:true}).catch(()=>{});console.error('URL',p.url());console.error((await p.locator('body').innerText()).slice(-1800));}throw e;}finally{await browser.close();}})().catch(e=>{console.error(e.message);process.exitCode=1;});

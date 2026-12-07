@@ -38,6 +38,8 @@ export function useRefreshProjects() {
     if (client.getQueryData<AccountContext | null>(['connected', 'session'])?.user.userId !== actorId) return;
     if (id && deleted) client.removeQueries({ queryKey: projectKeys.detail(actorId, id) });
     await client.invalidateQueries({ queryKey: projectKeys.list(actorId) });
+    // Tạo/đổi tên/xóa project làm mới cả bộ chọn nhẹ; ID và nhãn cũ không nằm lại trong popup.
+    await client.invalidateQueries({ queryKey:['connected','lookups',actorId] });
     if (id && !deleted) await client.invalidateQueries({ queryKey: projectKeys.detail(actorId, id) });
   };
 }

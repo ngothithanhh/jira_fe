@@ -66,7 +66,7 @@ export function useInvitationWrite(actor: number, scope: number | string) {
         const accepted = value as { projectId?: number; state?: string } | undefined;
         if (accepted?.state === 'ACCEPTED') {
           void cache.invalidateQueries({ predicate: ({ queryKey: key }) => key[0] === 'connected'
-            && (key[1] === 'session' || (key[2] === actor && ['projects', 'project', 'members', 'issue-refs', 'notifications'].includes(String(key[1])))),
+            && (key[1] === 'session' || (key[2] === actor && ['projects', 'project', 'members', 'issue-refs', 'notifications', 'lookups'].includes(String(key[1])))),
           refetchType: 'none' });
         }
         onDone(value);
