@@ -96,8 +96,10 @@ const ok=(r)=>{assert.ok(r.status>=200&&r.status<300,JSON.stringify(r));return r
     const panel=page.getByRole('dialog');
     await panel.getByLabel(/^Tên công việc/).fill(tag+' Thanh toán đã sửa');
     await panel.getByLabel(/^Story points/).fill('8');
+    const savedIssue=page.waitForResponse(r=>r.request().method()==='PUT'&&r.url().endsWith(`/api/backend/issues/${issue.issueId}`));
     await panel.getByRole('button',{name:'Lưu thay đổi',exact:true}).click();
-    await page.getByText('Đã lưu thông tin công việc',{exact:true}).waitFor();
+    assert.equal((await savedIssue).status(),200);
+    assert.equal(await page.getByText('Đã lưu thông tin công việc',{exact:true}).count(),0);
     issue=ok(await request(page,`issues/${issue.issueId}`));assert.equal(issue.storyPoints,8);assert.equal(issue.summary,tag+' Thanh toán đã sửa');
     check('create double submit sends one request; detail metadata persists through API and reload');
     await chooseEntity(page,panel.getByLabel('Người phụ trách',{exact:true}),String(dev.id));

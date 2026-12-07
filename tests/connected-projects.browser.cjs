@@ -71,8 +71,10 @@ async function login(page, user) {
     page.on('request', (r) => { if (r.method() === 'PATCH' && r.url().endsWith(`/api/backend/projects/${projectId}`)) saves++; });
     await page.getByLabel(/^Tên dự án/).fill(changed);
     await page.getByLabel(/^Mô tả/).fill('Mô tả mới đã lưu từ API thật.');
+    const savedResponse=page.waitForResponse(r=>r.request().method()==='PATCH'&&r.url().endsWith(`/api/backend/projects/${projectId}`));
     await page.locator('form').evaluate((form) => { form.requestSubmit(); form.requestSubmit(); });
-    await page.getByText('Đã lưu thông tin dự án.', { exact: true }).waitFor();
+    assert.equal((await savedResponse).status(),200);
+    assert.equal(await page.getByText('Đã lưu thông tin dự án.', { exact: true }).count(),0);
     assert.equal(saves, 1, 'double submit must produce one PATCH');
     await page.reload(); await page.getByLabel(/^Tên dự án/).waitFor();
     assert.equal(await page.getByLabel(/^Tên dự án/).inputValue(), changed);

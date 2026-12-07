@@ -4,8 +4,6 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ClipboardList, Settings2, FolderKanban, LogOut, UserRound } from 'lucide-react';
-import {setAuthNotice} from './feedback';
-import {FeedbackBar} from './feedback-bar';
 import { Btn, FONT, InlineAlert } from '@/components/project-ui/kit';
 import { announceSession, connectedRequest, markLogoutPending, withSessionLock } from './client';
 import { NotificationBell } from './notifications/notification-bell';
@@ -24,14 +22,14 @@ export function ConnectedShell({ children }: { children: ReactNode }) {
     if (!session.switching && session.isSuccess && !session.data) router.replace(`/app/sign-in?returnTo=${encodeURIComponent(path)}`);
   }, [session.isSuccess, session.data, session.switching, router, path]);
 
-  /** Logout chờ BE thu hồi; dù lỗi mạng vẫn đóng phiên local và thông báo rõ giới hạn xác nhận. */
+  /** Logout chờ BE thu hồi; lỗi mạng vẫn đóng phiên local và giữ cờ chặn khôi phục phiên, không tạo thông báo kết quả. */
   async function logout() {
     if (pending) return;
     setPending(true);
     // Ghi ý định trước request để refresh trang lúc offline cũng không làm phiên cũ tự sống lại.
     markLogoutPending();
     try { await withSessionLock(() => connectedRequest('auth/logout', { method: 'POST' }, false)); }
-    catch { setAuthNotice('logoutUnconfirmed'); }
+    catch { /* Cờ logout pending vẫn giữ để lần đăng nhập sau hoàn tất thu hồi phiên. */ }
     finally { announceSession('ended'); router.replace('/app/sign-in'); setPending(false); }
   }
   if (session.switching || session.isPending || (session.isSuccess && !session.data)) return <div className="p-8 text-sm text-[#6b778c]" role="status">Đang kiểm tra phiên đăng nhập…</div>;
@@ -53,7 +51,7 @@ export function ConnectedShell({ children }: { children: ReactNode }) {
         {session.data.systemAdmin && <Link href="/app/admin/issue-types" className="flex items-center gap-2 rounded-[3px] px-3 py-2 text-sm hover:bg-[#ebecf0]"><Settings2 size={18}/>Cấu hình hệ thống</Link>}
         {selectedProjectId !== null && <ProjectNavigation id={selectedProjectId} />}
       </nav>
-      <main className="min-w-0 flex-1 p-5 sm:p-8"><FeedbackBar/>{children}</main>
+      <main className="min-w-0 flex-1 p-5 sm:p-8">{children}</main>
     </div>
   </div>;
 }

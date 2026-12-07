@@ -122,7 +122,7 @@ function ProjectSettingsForm({ project, canEdit, canDelete }: { project: Project
   return <div className="max-w-2xl space-y-6"><PageHeading title="Cài đặt dự án" breadcrumbs={[{ label: 'Dự án', href: '/app/projects' }, { label: project.projectKey, href: `/app/projects/${project.projectId}/overview` }, { label: 'Thông tin' }]} />
     {!canEdit && <InlineAlert tone="info">Bạn chỉ được xem thông tin dự án.</InlineAlert>}
     <form className="space-y-4" onSubmit={submit}>
-      {save.isError && <InlineAlert tone="error">{save.error.message}</InlineAlert>}{save.isSuccess && !dirty && <InlineAlert tone="success">Đã lưu thông tin dự án.</InlineAlert>}
+      {save.isError && <InlineAlert tone="error">{save.error.message}</InlineAlert>}
       <ProjectFields draft={draft} errors={errors} keyReadOnly disabled={!canEdit || busy} onChange={(field, value) => setDraft((f) => ({ ...f, [field]: value }))} />
       <p className="text-sm text-[#6b778c]">Trưởng dự án: {project.leader?.userName || 'Chưa có người phụ trách'}</p>
       {canEdit && <div className="flex gap-2"><Btn type="submit" variant="primary" disabled={!dirty || busy}>{busy ? 'Đang lưu…' : 'Lưu'}</Btn><Btn variant="subtle" disabled={!dirty || busy} onClick={() => { setDraft(initial()); setErrors({}); save.reset(); }}>Hủy</Btn></div>}

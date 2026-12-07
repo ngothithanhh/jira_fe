@@ -1,7 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {feedback} from '../feedback';
 import { completeConnectedMutation, connectedMutation, connectedReadForActor, connectedRequest, ConnectedError } from '../client';
 import { useSession } from '../session';
 import { projectTypeFrom } from '../configuration/contract';
@@ -102,7 +101,8 @@ export function useIssueWrite(projectId: number) {
         && (domain === 'projects' || domain === 'notifications' || q.queryKey[3] === projectId),
     })));
   };
-  async function run<T>(path: string, init: RequestInit, message: string, complete?: (data: T) => void, canDispatch: () => boolean = () => true, onSaved?: (data: T) => void): Promise<T> {
+  // Giữ vị trí tham số message cho caller hiện có; thao tác chỉ cập nhật dữ liệu, không phát thông báo kết quả.
+  async function run<T>(path: string, init: RequestInit, _message: string, complete?: (data: T) => void, canDispatch: () => boolean = () => true, onSaved?: (data: T) => void): Promise<T> {
     if (locked.current || !actor) throw new ConnectedError(409,'Một thao tác đang được xử lý.');
     locked.current = true; setBusy(true); setError('');
     const current = capture();
@@ -124,7 +124,7 @@ export function useIssueWrite(projectId: number) {
         // Đọc trong callback sau khi lấy khóa/kiểm auth; refetch có thể đã cập nhật cache trong thời gian chờ đó.
         const latest = saved && typeof saved.issueId === 'number' && saved.projectId === projectId
           ? client.getQueryData<IssueDto>(['connected','issue',actor,projectId,saved.issueId]) ?? result : result;
-        complete?.(latest as T); if (message) feedback.success(message);
+        complete?.(latest as T);
       });
       if (!completed) throw new ConnectedError(409,'Phiên đã thay đổi.');
       return result;

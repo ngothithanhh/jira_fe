@@ -96,7 +96,7 @@ const require=createRequire(import.meta.url),ts=require('typescript');
 /** Gọi hook production với QueryClient và transport thật; chỉ giả hooks React, context và fetch để điều khiển thứ tự. */
 async function adminWriteHarness(run,{identity=8,status=204,afterWriteIdentity,contextAdmin=true,activeError=false,roleDomain=false}={}){
   await sessionEnvironment(async()=>{
-    const qc=new QueryClient({defaultOptions:{queries:{retry:false,gcTime:20}}}),state=[],toasts=[],key=['connected',roleDomain?'admin-roles':'admin-users',8,'list',''];
+    const qc=new QueryClient({defaultOptions:{queries:{retry:false,gcTime:20}}}),state=[],key=['connected',roleDomain?'admin-roles':'admin-users',8,'list',''];
     const account=()=>({user:{userId:identity},systemAdmin:contextAdmin,globalPermissions:[],projectId:null,projectPermissions:[]});
     let writes=0,reads=0;
     qc.setQueryData(['connected','session'],{...account(),systemAdmin:true});qc.setQueryData(['connected','config-gate',8],{...account(),systemAdmin:true});qc.setQueryData(key,{actor:8});
@@ -114,12 +114,12 @@ async function adminWriteHarness(run,{identity=8,status=204,afterWriteIdentity,c
     const source=ts.transpileModule(fs.readFileSync(new URL('../src/features/connected/admin-users/queries.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
     const dependencies={
       react:{useRef:value=>({current:value}),useState:value=>{const index=state.length;state.push(typeof value==='function'?value():value);return [state[index],next=>state[index]=next];}},
-      '@tanstack/react-query':{useQueryClient:()=>qc},'next/navigation':{useRouter:()=>({replace:()=>{}})},'../feedback':{feedback:{success:message=>toasts.push(message),warning:message=>toasts.push(message)},setAuthNotice:code=>toasts.push(code)},
+      '@tanstack/react-query':{useQueryClient:()=>qc},'next/navigation':{useRouter:()=>({replace:()=>{}})},
       '../client':transport,'../session':{useSession:()=>({data:{user:{userId:8}}})},'../projects/queries':{useProjectMutationScope:()=>()=>()=>true},
       '../configuration/queries':{configurationRead:read,configGateKey:actor=>['connected','config-gate',actor]},'./contract':{userFrom,userPageFrom}
     };
     const module={exports:{}};new Function('require','module','exports',source)(name=>{assert.ok(name in dependencies,name);return dependencies[name];},module,module.exports);
-    try{await run({hook:module.exports.useAdminUserWrite(roleDomain?{domain:'admin-roles',entityLabel:'vai trò'}:undefined),qc,key,state,toasts,writes:()=>writes,reads:()=>reads});}
+    try{await run({hook:module.exports.useAdminUserWrite(roleDomain?{domain:'admin-roles',entityLabel:'vai trò'}:undefined),qc,key,state,writes:()=>writes,reads:()=>reads});}
     finally{unsubscribe();qc.clear();}
   });
 }

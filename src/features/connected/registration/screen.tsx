@@ -2,7 +2,6 @@
 
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {setAuthNotice} from '../feedback';
 import { Modal } from '@/components/project-ui/kit';
 import { ConnectedAuthScreen } from '../auth-screen';
 import { ConnectedError, safeReturnTo } from '../client';
@@ -24,9 +23,9 @@ export function ConnectedRegistrationScreen() {
   const busy = useRef(false);
   const [otpVersion, setOtpVersion] = useState(0);
 
+  // Xác minh xong thì xóa challenge và mở đăng nhập; không lưu thông báo kết quả qua chuyển trang.
   const finishRegistration = useCallback(() => {
     sessionStorage.removeItem(FLOW_KEY);
-    setAuthNotice('registered');
     router.replace(signIn);
   }, [router, signIn]);
 

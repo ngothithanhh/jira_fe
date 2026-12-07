@@ -202,7 +202,8 @@ async function main() {
     assert.equal(saved.request().headers()[header.toLowerCase()], initial.columnOrderToken);
     const expected = [initial.columns[1], initial.columns[0], initial.columns[2]];
     assert.deepEqual(saved.request().postDataJSON(), expected.map((column, position) => ({ columnId: column.columnId, position })));
-    await editor(page).getByText('Đã lưu thứ tự cột.', { exact: true }).waitFor();
+    await button(editor(page), 'Đổi thứ tự cột').waitFor();
+    assert.equal(await editor(page).getByText('Đã lưu thứ tự cột.', { exact: true }).count(),0);
     page.off('request', track);
     assert.equal(saves, 1);
     await button(config(page), 'Đóng').last().click();

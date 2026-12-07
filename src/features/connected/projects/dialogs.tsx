@@ -3,7 +3,6 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
-import {feedback} from '../feedback';
 import { Btn, Field, InlineAlert, Modal, TextInput } from '@/components/project-ui/kit';
 import { ProjectFields, suggestProjectKey, type ProjectDraft, type ProjectListItem } from '@/components/project-ui/project-views';
 import { completeConnectedMutation, connectedMutation } from '../client';
@@ -39,7 +38,8 @@ export function CreateConnectedProject({ open, onOpenChange }: { open: boolean; 
       await refresh();
       if (!current()) return;
       await completeConnectedMutation(session!.user.userId, current, () => {
-        onOpenChange(false); feedback.success(`Đã tạo dự án ${project.projectKey}`);
+        // Server đã xác nhận: đóng form và mở dự án, không thêm thông báo kết quả.
+        onOpenChange(false);
         router.push(`/app/projects/${project.projectId}/overview`);
       });
     } catch { /* Mutation giữ lỗi để form hiển thị và không mất nội dung người dùng đã nhập. */ }
@@ -73,7 +73,8 @@ export function DeleteConnectedProject({ project, onClose, onDeleted }: { projec
     submitting.current = true; setBusy(true);
     const current = captureScope();
     try { await remove.mutateAsync(current); if (!current()) return; await refresh(project.id, true); if (!current()) return;
-      await completeConnectedMutation(session!.user.userId, current, () => { onClose(); onDeleted?.(); feedback.success(`Đã xóa dự án ${project.key}`); }); }
+      // Hoàn tất xóa bằng dữ liệu/cache mới và đóng dialog; lỗi vẫn nằm trong dialog bên dưới.
+      await completeConnectedMutation(session!.user.userId, current, () => { onClose(); onDeleted?.(); }); }
     catch { /* Giữ dialog và hiển thị lỗi BE, bao gồm project đang còn liên kết. */ }
     finally { submitting.current = false; setBusy(false); }
   }

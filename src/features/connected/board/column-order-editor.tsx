@@ -17,7 +17,6 @@ export function ColumnOrderEditor({ board, write, blocked, selected, otherBusy }
   otherBusy: boolean;
 }) {
   const [draft, setDraft] = useState<ReturnType<typeof snapshot> | null>(null);
-  const [saved, setSaved] = useState(false);
   const busy = write.busy || otherBusy;
   const changedRemotely = !!draft && draft.token !== board.columnOrderToken;
   const needsReload = changedRemotely || write.conflict;
@@ -40,14 +39,12 @@ export function ColumnOrderEditor({ board, write, blocked, selected, otherBusy }
 
   return (
     <section className="space-y-3 border-t pt-4" aria-label="Thứ tự cột">
-      {saved && <InlineAlert tone="success">Đã lưu thứ tự cột.</InlineAlert>}
       {write.error && <InlineAlert tone="error">{write.error}</InlineAlert>}
       {!selected && <InlineAlert tone="warning">Board này không còn được chọn. Đóng cấu hình để chọn lại.</InlineAlert>}
       {!draft ? (
         write.conflict && !write.uncertain ? <Btn disabled={busy || !selected} onClick={() => void write.reload((updated) => setDraft(snapshot(updated)))}>Tải thứ tự mới</Btn>
         : <Btn disabled={disabled || savedColumns.length < 2 || !validColumnOrderToken(board.columnOrderToken)} onClick={() => {
           write.clearError();
-          setSaved(false);
           setDraft(snapshot(board));
         }}>Đổi thứ tự cột</Btn>
       ) : <>
@@ -70,7 +67,7 @@ export function ColumnOrderEditor({ board, write, blocked, selected, otherBusy }
           )}
           <Btn variant="primary" disabled={disabled || !changed} onClick={() => void write.submit(draft.columns.map((column) => column.columnId), draft.token, () => {
             setDraft(null);
-            setSaved(true);
+            // Thứ tự thật đã tải lại; kết thúc chỉnh sửa mà không hiện thông báo kết quả.
           })}>{write.busy ? 'Đang xử lý thứ tự…' : 'Lưu thứ tự'}</Btn>
         </div>
       </>}

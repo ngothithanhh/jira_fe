@@ -19,8 +19,6 @@ import {
   SquareCheck,
   X,
 } from 'lucide-react';
-import {feedback} from '../../connected/feedback';
-import {FeedbackBar} from '../../connected/feedback-bar';
 import {ConnectedError} from '../../connected/client';
 import {InlineAlert} from '@/components/project-ui/kit';
 import {sprintMoveDraft,sprintMoveAvailable,isSprintMoveUncertain,markSprintMoveUncertain,type SprintMoveDraft} from '../sprint-move';
@@ -67,7 +65,7 @@ export function BacklogView({
   permissions = { create: true, edit: true, sprint: true, rank: true },
   onOpenIssue,
   onCreateIssue,
-  notify = true,
+  showLocalErrors = true,
   writeDisabled = false,
   onManageSprint,
   renderAssigneeFilter,
@@ -79,7 +77,7 @@ export function BacklogView({
   permissions?: { create: boolean; edit: boolean; sprint: boolean; rank: boolean };
   onOpenIssue?: (id: number) => void;
   onCreateIssue?: () => void;
-  notify?: boolean;
+  showLocalErrors?: boolean;
   writeDisabled?: boolean;
   onManageSprint?: (sprintId: number, operation: 'edit' | 'delete') => void;
   renderAssigneeFilter?: (value:string,onChange:(value:string)=>void) => ReactNode;
@@ -107,7 +105,8 @@ export function BacklogView({
   async function confirmMove() {
     if(!move||moveLock.current||busy||isSprintMoveUncertain(scope)||writeDisabled||!permissions.sprint||!sprintMoveAvailable(data,move))return;
     moveLock.current=true;setMoving(true);setMoveError('');
-    try{await actions.moveIssue(move.issueId,move.from,move.to);setMove(null);if(notify)feedback.success('Đã chuyển công việc');}
+    // Thành công chỉ đóng xác nhận và dùng dữ liệu controller đã tải lại; lỗi vẫn giữ ngay trong hộp.
+    try{await actions.moveIssue(move.issueId,move.from,move.to);setMove(null);}
     catch(error){const unclear=!(error instanceof ConnectedError)||error.status===0||error.status>=500;
       if(unclear)markSprintMoveUncertain(scope);setMoveUncertain(unclear);setMoveError(unclear?'Chưa xác nhận được kết quả. Hãy tải lại backlog trước khi chuyển tiếp.':error.message);}
     finally{moveLock.current=false;setMoving(false);}
@@ -144,15 +143,14 @@ export function BacklogView({
   });
   const createIssue = actions.createIssue;
   const openCreateIssue = onCreateIssue ?? (() => setDialog('issue'));
-  // Controller chịu trách nhiệm rollback/refetch; view chỉ hiện lỗi để không báo thành công khi mutation thất bại.
-  async function execute(action: () => Promise<void>, message?: string) {
+  // Controller chịu trách nhiệm rollback/refetch; view chỉ hiện lỗi, không phát thông báo kết quả.
+  async function execute(action: () => Promise<void>) {
     if (writeDisabled) return false;
     try {
       await action();
-      if (message && notify) feedback.success(message);
       return true;
     } catch (error) {
-      if (notify) setLocalError(error instanceof Error ? error.message : 'Không thể thực hiện thao tác. Vui lòng thử lại.');
+      if (showLocalErrors) setLocalError(error instanceof Error ? error.message : 'Không thể thực hiện thao tác. Vui lòng thử lại.');
       return false;
     }
   }
@@ -196,7 +194,6 @@ export function BacklogView({
   }
   return (
     <>
-      {notify&&<FeedbackBar/>}
       {localError&&<InlineAlert tone="error">{localError}</InlineAlert>}
       {moveUncertain&&!move&&<InlineAlert tone="warning">Chưa xác nhận được kết quả chuyển công việc. <button type="button" className="underline" onClick={()=>window.location.reload()}>Tải lại backlog</button></InlineAlert>}
       {/* Tiêu đề và hành động chính theo bố cục Jira; tạo sprint nằm sau nhóm backlog để không lặp CTA. */}
@@ -355,7 +352,7 @@ export function BacklogView({
                             ? 'Hoàn tất sprint đang diễn ra trước khi bắt đầu sprint mới'
                             : undefined
                         }
-                        onClick={() => execute(() => actions.startSprint(sprint.id), 'Đã bắt đầu sprint')}
+                        onClick={() => execute(() => actions.startSprint(sprint.id))}
                       >
                         Bắt đầu sprint
                       </Button>
@@ -589,7 +586,6 @@ export function BacklogView({
                             startDate: String(form.get('startDate')),
                             endDate: String(form.get('endDate')),
                           }),
-                        'Đã tạo sprint',
                       )
                     : !!createIssue && await execute(
                         () =>
@@ -598,7 +594,6 @@ export function BacklogView({
                             typeId: Number(form.get('typeId')),
                             priority: String(form.get('priority')),
                           }),
-                        'Đã tạo công việc',
                       );
                 if (success) setDialog(null);
               }}
@@ -640,7 +635,6 @@ export function BacklogView({
               if (
                 await execute(
                   () => actions.completeSprint(complete.id, target ? Number(target) : null),
-                  'Đã hoàn tất sprint',
                 )
               )
                 setComplete(null);
@@ -698,7 +692,7 @@ export function BacklogView({
               key={selected.id}
               issue={selected}
               busy={busy}
-              save={(edit) => execute(() => actions.editIssue(selected.id, edit), 'Đã lưu thay đổi')}
+              save={(edit) => execute(() => actions.editIssue(selected.id, edit))}
             />
           )}
         </SheetContent>

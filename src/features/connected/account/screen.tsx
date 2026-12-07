@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useQueryClient } from '@tanstack/react-query';
-import {feedback,setAuthNotice} from '../feedback';
 import { Avatar, Btn, Card, Field, InlineAlert, PageHeading, TextInput } from '@/components/project-ui/kit';
 import { changeConnectedPassword, completeConnectedMutation, connectedMutation, hasPendingLogout } from '../client';
 import { useProjectMutationScope } from '../projects/queries';
@@ -79,8 +78,8 @@ function AccountForm({ context }: { context: AccountContext }) {
         if (current()) {
           queryClient.setQueryData<AccountContext>(sessionKey, (account) => account?.user.userId === user.userId
             ? { ...account, user: { ...account.user, userName: updated.userName, fullName: updated.fullName } } : account);
+          // Dữ liệu thật đã đồng bộ vào form/header; kết thúc lưu mà không phát thông báo kết quả.
           setDraft(null);
-          feedback.success('Đã lưu hồ sơ.');
         } else {
           // Form cũ đã đóng hoặc từng đổi phiên: đọc lại tên hiện tại, không áp response muộn lên phiên cùng ID.
           void queryClient.invalidateQueries({ queryKey: sessionKey, exact: true });
@@ -125,9 +124,8 @@ function AccountForm({ context }: { context: AccountContext }) {
     submitting.current = true;
     setPending('password');
     try {
-      await changeConnectedPassword(user.userId, { oldPassword, newPassword }, current, (outcome) => {
-        setAuthNotice(outcome==='changed'?'passwordChanged':outcome==='uncertain'?'passwordUncertain':'sessionExpired');
-      });
+      // Client vẫn thu hồi phiên và phát sự kiện để shell mở đăng nhập; callback không tạo notice.
+      await changeConnectedPassword(user.userId, { oldPassword, newPassword }, current, () => {});
     } catch (error) {
       if (current()) setPasswordError(error instanceof Error ? error.message : 'Không thể đổi mật khẩu.');
     } finally {

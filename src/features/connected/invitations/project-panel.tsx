@@ -17,15 +17,14 @@ export function ProjectInvitations({ actor, projectId, roles, hasManager, canWri
     path + '?offset=' + offset + (filter ? '&state=' + filter : ''), visible || create);
   const write = useInvitationWrite(actor, projectId);
   const [action, setAction] = useState<{ kind: 'resend' | 'revoke'; item: Invitation } | null>(null);
-  const [notice, setNotice] = useState('');
   const blocked = !canWrite || write.busy || write.uncertain;
   const [email, setEmail] = useState('');
   const [roleId, setRoleId] = useState(0);
   const available = roles.filter((role) => !hasManager || role.roleName.toUpperCase() !== 'PROJECT_MANAGER');
   const selectedRole = roleId || available.find((role) => role.roleName === 'DEVELOPER')?.role || available[0]?.role || 0;
 
-  function updated(message: string) {
-    setNotice(message);
+  // Tải lại trạng thái lời mời thật sau ghi, không tạo thông báo kết quả riêng.
+  function updated() {
     void list.refetch();
   }
 
@@ -38,7 +37,6 @@ export function ProjectInvitations({ actor, projectId, roles, hasManager, canWri
         </SelectInput>
         <Btn onClick={() => void list.refetch()} disabled={list.isFetching}>Tải lại lời mời</Btn>
       </div>
-      {notice && <p role="status">{notice}</p>}
       {write.uncertain && <InlineAlert tone="warning">Chưa xác nhận được kết quả. <Btn onClick={() => window.location.reload()}>Tải lại trang</Btn></InlineAlert>}
       {write.error && !action && !create && <InlineAlert tone="error">{write.error}</InlineAlert>}
       {list.isPending && <p role="status">Đang tải lời mời…</p>}
@@ -72,7 +70,7 @@ export function ProjectInvitations({ actor, projectId, roles, hasManager, canWri
         event.preventDefault();
         if (blocked || !validInviteEmail(email)) return;
         void write.submit(path, { email: email.trim(), roleId: selectedRole }, () => {
-          setEmail(''); setRoleId(0); close(); updated('Đã tạo lời mời. Email đang chờ gửi.');
+          setEmail(''); setRoleId(0); close(); updated();
         });
       }}>
         {!canWrite && <InlineAlert tone="warning">Chưa xác nhận được quyền mời. <Btn type="button" onClick={reloadProject}>Tải lại dự án</Btn></InlineAlert>}
@@ -88,7 +86,7 @@ export function ProjectInvitations({ actor, projectId, roles, hasManager, canWri
       footer={<><Btn onClick={() => setAction(null)} disabled={write.busy}>Hủy</Btn>
         <Btn variant="primary" disabled={blocked} onClick={() => void write.submit(
           path + '/' + action.item.invitationId + '/' + action.kind, undefined, () => {
-            updated(action.kind === 'resend' ? 'Email mới đang chờ gửi.' : 'Đã thu hồi lời mời.');
+            updated();
             setAction(null);
           })}>Xác nhận</Btn></>}>
       <p>{action.item.email}</p>

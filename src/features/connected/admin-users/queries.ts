@@ -2,7 +2,6 @@
 import {useRef,useState} from 'react';
 import {useQuery,useQueryClient} from '@tanstack/react-query';
 import {useRouter} from 'next/navigation';
-import {feedback,setAuthNotice} from '../feedback';
 import {adminUserMutation,connectedMutation,completeConnectedMutation,ConnectedError,hasPendingLogout} from '../client';
 import {useSession,type AccountContext} from '../session';
 import {useProjectMutationScope} from '../projects/queries';
@@ -59,8 +58,8 @@ export function useAdminUserWrite(options?:{domain:'admin-roles';entityLabel:str
         &&client.getQueryState(configGateKey(actor))?.status==='success'
         &&client.getQueryData<AccountContext>(configGateKey(actor))?.systemAdmin===true;
       const result=options?await connectedMutation(path,actor,init,canDispatch).then(()=>({ended:false})):
-        await adminUserMutation(path,actor,init,canDispatch,outcome=>{
-          setAuthNotice(outcome==='disabled'?'accountDisabled':outcome==='expired'?'sessionExpired':'accountUncertain');
+        await adminUserMutation(path,actor,init,canDispatch,()=>{
+          // Client đã kết thúc phiên tự khóa; chỉ mở đăng nhập, không truyền thông báo kết quả.
           router.replace('/app/sign-in');
         });
       if(result.ended)return;
@@ -74,14 +73,15 @@ export function useAdminUserWrite(options?:{domain:'admin-roles';entityLabel:str
         lostAdmin=!context.systemAdmin;
         // Gỡ quyền của chính actor vẫn giữ đăng nhập, nhưng mọi form admin và cache users phải biến mất.
         client.setQueryData(['connected','session'],context);client.setQueryData(configGateKey(actor),context);
-        if(lostAdmin){client.removeQueries({queryKey:domainKey});feedback.success('Đã cập nhật. Bạn không còn quyền quản trị hệ thống.');}
+        if(lostAdmin){client.removeQueries({queryKey:domainKey});}
         else refresh=client.invalidateQueries({predicate:affected});
       }))throw new ConnectedError(0,'Không xác nhận được phiên sau khi lưu.');
       if(lostAdmin)return;
       await refresh;if(!current())return;
       if(client.getQueryCache().findAll({predicate:affected}).some(q=>q.isActive()&&q.state.status==='error'))
         throw new ConnectedError(0,'Chưa tải lại được dữ liệu sau khi lưu.');
-      if(!await completeConnectedMutation(actor,current,()=>{client.setQueryData(uncertainKey,false);done();feedback.success('Đã cập nhật '+(options?.entityLabel||'người dùng')+'.');}))
+      // Chỉ nhả khóa và hoàn tất form sau khi xác nhận phiên/dữ liệu; không phát thông báo thành công.
+      if(!await completeConnectedMutation(actor,current,()=>{client.setQueryData(uncertainKey,false);done();}))
         throw new ConnectedError(0,'Không xác nhận được phiên sau khi lưu.');
     }catch(failure){
       if(!current())return;
