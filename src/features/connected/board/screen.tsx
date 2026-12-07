@@ -2,6 +2,7 @@
 import {ConnectedAvatar} from '../avatars/avatar';
 import {BoardLanes} from './lanes';
 import {PriorityBadge} from '../display-badges';
+import {STATUS_STYLES} from '@/components/project-ui/theme';
 import {SelectField} from '@/components/project-ui/select-field';
 import {ProjectPageHeader as PageHeading} from '../projects/page-header';
 import {useRef,useState} from 'react';
@@ -208,7 +209,7 @@ function MoveDialog({data,pending,busy,blocked,error,statuses,onClose,onChoose}:
     <div className="space-y-4">{error&&<InlineAlert tone="error">{error}</InlineAlert>}{data.board.columns.filter((c)=>pending.columnId===undefined||pending.columnId===c.columnId).map((column)=>{
       const allowed=allowedBoardTargets(pending.card,column,pending.allowed);
       const end=data.cards.filter((c)=>c.columnId===column.columnId&&ids.has(c.issue.issueId)&&c.issue.issueId!==pending.card.issue.issueId).length;
-      return <div key={column.columnId}><h3 className="mb-2 text-xs font-semibold uppercase">{column.columnName}</h3><div className="flex flex-wrap gap-2">{column.mappedStatusIds.map((id)=><Btn key={id} disabled={busy||blocked||!allowed.includes(id)} title={!allowed.includes(id)?'Workflow không cho phép':undefined} onClick={()=>onChoose(column.columnId,id,pending.index??end)}>{statuses.find((s)=>s.statusId===id)?.statusName||`Status ${id}`}</Btn>)}{!column.mappedStatusIds.length&&<p className="text-xs text-[#6b778c]">Cột chưa ánh xạ trạng thái</p>}</div></div>;
+      return <div key={column.columnId}><h3 className="mb-2 text-xs font-semibold uppercase">{column.columnName}</h3><div className="flex flex-wrap gap-2">{column.mappedStatusIds.map((id)=><Btn key={id} className={STATUS_STYLES[statuses.find(s=>s.statusId===id)?.statusCategory||'TO_DO']} disabled={busy||blocked||!allowed.includes(id)} title={!allowed.includes(id)?'Workflow không cho phép':undefined} onClick={()=>onChoose(column.columnId,id,pending.index??end)}>{statuses.find((s)=>s.statusId===id)?.statusName||`Status ${id}`}</Btn>)}{!column.mappedStatusIds.length&&<p className="text-xs text-[#6b778c]">Cột chưa ánh xạ trạng thái</p>}</div></div>;
     })}</div>
   </Modal>;
 }

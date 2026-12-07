@@ -8,7 +8,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Btn, Field, InlineAlert, Modal, TextArea, TextInput } from '@/components/project-ui/kit';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
-import { connectedRequest } from '../client';
+import { connectedRequest, ConnectedError } from '../client';
 import { priorities } from './contract';
 import type { IssueDto, References, StatusDto } from './model';
 import { useIssueContext, useIssueDetail, useIssueReferences, useIssueWrite } from './queries';
@@ -38,30 +38,46 @@ function ParentPicker({ projectId, value, onChange, disabled }: { projectId: num
 }
 
 /** Tạo issue từ danh mục chung trong project đã qua gate; chọn sẵn Task, giữ loại người dùng chọn khi refetch. Reporter/status/mã do BE cấp. */
-export function CreateIssue({ projectId, onClose, blocked = false }: { projectId: number; onClose: () => void; blocked?: boolean }) {
+export function CreateIssue({ projectId, onClose, blocked = false, sprintId = null, sprintName }: { projectId: number; onClose: () => void; blocked?: boolean; sprintId?: number|null; sprintName?: string }) {
   const refs = useIssueReferences(projectId);
   const { permitted } = useIssueContext(projectId);
   const write = useIssueWrite(projectId);
   const [draft,setDraft] = useState<Draft>({ summary: '',description: '',priority: 'MEDIUM',storyPoints: 0 });
   const [type,setType] = useState('');
   const [parent,setParent] = useState('');
+  const [assignee,setAssignee] = useState('');
+  const [uncertain,setUncertain] = useState(false);
+  const submitting = useRef(false),committed = useRef(false);
   const typeId = type || String(refs.data?.types.find((t) => t.isDefault)?.issueTypeId || refs.data?.types[0]?.issueTypeId || '');
-  const canCreate = !blocked && permitted('CREATE_ISSUE') && !!typeId && !!refs.data;
+  // Form ở mọi màn dùng cùng quyền; không chọn người nhận thì chỉ cần quyền tạo. Tạo dưới sprint cần quyền sprint riêng.
+  const canAssign = permitted('EDIT_ISSUE');
+  const canCreate = !blocked && !uncertain && permitted('CREATE_ISSUE') && (sprintId === null || permitted('MANAGE_SPRINT')) && !!typeId && !!refs.data && !refs.isError;
+  const rights = useRef(false);rights.current = canCreate && (!assignee || canAssign);
+  /** Chỉ gửi một POST chứa assignee/sprint; mất phản hồi hoặc refresh sau commit lỗi thì khóa lưu, không tự tạo lại. */
   async function submit(e: FormEvent) {
-    e.preventDefault(); if (!canCreate || write.busy) return;
+    e.preventDefault(); if (!rights.current || write.busy || submitting.current) return;
+    submitting.current = true;committed.current = false;
     const { summary, description, priority } = draft;
-    try { await write.run<IssueDto>('issues',{method:'POST',body:JSON.stringify({projectId,issueTypeId:Number(typeId),summary,description,priority,...(parent ? {parentIssueId:Number(parent)} : {})})},'Đã tạo công việc',onClose); }
-    catch { /* Giữ nguyên form và lỗi từ write; không tạo lại khi server chưa xác nhận. */ }
+    try { await write.run<IssueDto>('issues',{method:'POST',body:JSON.stringify({projectId,issueTypeId:Number(typeId),summary,description,priority,...(parent ? {parentIssueId:Number(parent)} : {}),...(assignee ? {assigneeId:Number(assignee)} : {}),...(sprintId !== null ? {sprintId} : {})})},'Đã tạo công việc',onClose,()=>rights.current,()=>{committed.current = true;},{requireFreshQueries:true,validateResult:value=>{
+      const row=value as IssueDto|undefined;
+      return !!row&&Number.isInteger(row.issueId)&&row.issueId>0&&row.projectId===projectId&&row.issueTypeId===Number(typeId)&&typeof row.issueKey==='string'&&!!row.issueKey&&(row.assigneeId??null)===(assignee?Number(assignee):null);
+    }}); }
+    catch (error) {
+      // Lỗi xác định400/403/409 giữ draft cho người dùng sửa; kết quả chưa rõ không cho gửi lại cùng form.
+      if (committed.current || !(error instanceof ConnectedError) || error.status === 0 || error.status >= 500) setUncertain(true);
+    } finally {submitting.current = false;}
   }
-  return <Modal open title="Tạo công việc" description="Công việc được lưu vào dự án và xuất hiện trong backlog." onOpenChange={(v) => { if (!v && !write.busy) onClose(); }}
-    footer={<><Btn disabled={write.busy} onClick={onClose}>Hủy</Btn><Btn variant="primary" type="submit" form="connected-create-issue" disabled={!canCreate || write.busy}>Tạo công việc</Btn></>}>
+  return <Modal open title="Tạo công việc" description={sprintId === null?'Công việc được lưu vào dự án và xuất hiện trong backlog.':`Công việc được tạo trong ${sprintName || 'sprint đã chọn'}.`} onOpenChange={(v) => { if (!v && !write.busy) onClose(); }}
+    footer={<><Btn disabled={write.busy} onClick={onClose}>Hủy</Btn><Btn variant="primary" type="submit" form="connected-create-issue" disabled={!rights.current || write.busy}>Tạo công việc</Btn></>}>
     <form id="connected-create-issue" className="space-y-4" onSubmit={submit}>
       {blocked && <InlineAlert tone="warning">Chưa thể tạo công việc từ Backlog. Kiểm tra lại dữ liệu Backlog.</InlineAlert>}
-      {write.error && <InlineAlert tone="error">{write.error}</InlineAlert>}
+      {uncertain?<InlineAlert tone="error">{committed.current?'Công việc đã được tạo nhưng chưa tải lại được dữ liệu.':'Chưa xác nhận được kết quả tạo công việc.'} <Btn onClick={()=>window.location.reload()}>Tải lại trang</Btn></InlineAlert>:write.error && <InlineAlert tone="error">{write.error}</InlineAlert>}
       {refs.isError && <InlineAlert tone="error">{refs.error.message}<Btn onClick={() => void refs.refetch()}>Thử lại</Btn></InlineAlert>}
       {refs.data && !refs.data.types.length && <InlineAlert tone="warning">Danh mục chưa có loại công việc. Liên hệ quản trị viên hệ thống.</InlineAlert>}
       <Field label="Loại công việc" required>{(p) => <SelectField {...p} required value={typeId} disabled={write.busy || !canCreate} onValueChange={nextValue=>setType(nextValue)}>{refs.data?.types.map((t) => <option key={t.issueTypeId} value={t.issueTypeId}>{t.issueTypeName}</option>)}</SelectField>}</Field>
       <IssueFields draft={draft} change={setDraft} disabled={write.busy || !canCreate} />
+      <Field label="Người phụ trách" hint="Không bắt buộc.">{p=><ConnectedEntityPicker {...p} kind="members" projectId={projectId} label="Người phụ trách" value={assignee} onValueChange={setAssignee} disabled={write.busy || !canCreate || !canAssign} special={[{value:'',label:'Chưa phân công'}]}/>}</Field>
+      {!canAssign&&assignee&&<InlineAlert tone="warning">Bạn không còn quyền phân công. <Btn disabled={write.busy||uncertain} onClick={()=>setAssignee('')}>Bỏ người phụ trách</Btn> để tiếp tục tạo công việc chưa phân công.</InlineAlert>}
       <ParentPicker projectId={projectId} value={parent} onChange={setParent} disabled={write.busy || !canCreate} />
     </form>
   </Modal>;

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Bug, Check, Circle, SquareCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import {STATUS_STYLES} from '@/components/project-ui/theme';
+import {StatusLozenge} from '@/components/project-ui/kit';
 import type { PlanningIssue } from '../types';
 
 export const primaryAction =
@@ -46,20 +46,11 @@ export function Person({ name, small = false }: { name: string | null; small?: b
   );
 }
 
-/** Badge chỉ hiển thị trạng thái backend; đợt này không tự suy ra cạnh workflow để đổi trạng thái. */
+/** Backlog dùng đúng badge của màn Công việc; dữ liệu thật lấy category API, preview cũ giữ fallback nhãn. */
 export function Status({ issue }: { issue: PlanningIssue }) {
   const completed = done(issue);
   const active = issue.statusCategory?issue.statusCategory==='IN_PROGRESS':/progress|thực hiện|doing/i.test(issue.status);
-  return (
-    <span
-      className={cn(
-        'max-w-[150px] truncate rounded-[3px] px-1.5 py-0.5 text-xs font-semibold',
-        STATUS_STYLES[completed?'DONE':active?'IN_PROGRESS':'TO_DO'],
-      )}
-    >
-      {issue.status}
-    </span>
-  );
+  return <StatusLozenge name={issue.status} category={completed?'DONE':active?'IN_PROGRESS':'TO_DO'} className="max-w-[150px] truncate"/>;
 }
 
 export function IssueType({ type }: { type: string }) {

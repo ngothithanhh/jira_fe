@@ -34,7 +34,7 @@ export type PlanningData = {
 };
 
 export type SprintDraft = { name: string; goal: string; startDate: string; endDate: string };
-export type IssueDraft = { title: string; typeId: number; priority: string };
+export type IssueDraft = { title: string; typeId: number; priority: string; sprintId?: number };
 export type IssueEdit = { description: string; points: number };
 export type PlanningActions = {
   createIssue?: (draft: IssueDraft) => Promise<void>;

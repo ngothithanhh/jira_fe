@@ -84,6 +84,11 @@ export function issueBody(kind: Kind, input: unknown): string | undefined {
       if (!id(value.projectId) || !id(value.issueTypeId) || value.parentIssueId != null && !id(value.parentIssueId)) throw new Error('ID dự án/loại/cha không hợp lệ.');
       out.projectId = value.projectId; out.issueTypeId = value.issueTypeId;
       if (value.parentIssueId != null) out.parentIssueId = value.parentIssueId;
+      // ID người nhận/sprint chỉ thuộc thao tác tạo; rỗng giữ hành vi backlog/chưa phân công, ID sai bị chặn trước API.
+      for (const key of ['assigneeId','sprintId']) {
+        if (value[key] != null && !id(value[key])) throw new Error('Người phụ trách hoặc sprint không hợp lệ.');
+        if (value[key] != null) out[key] = value[key];
+      }
     } else {
       if (value.storyPoints !== undefined) {
         if (typeof value.storyPoints !== 'number' || !Number.isInteger(value.storyPoints) || value.storyPoints < 0 || value.storyPoints > 2147483647) throw new Error('Story points không hợp lệ.');

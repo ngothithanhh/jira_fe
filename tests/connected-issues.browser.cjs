@@ -286,7 +286,7 @@ const ok=(r)=>{assert.ok(r.status>=200&&r.status<300,JSON.stringify(r));return r
     }));
     await page.goto(base+'/app/projects/'+shop.id+'/backlog');
     const product=page.getByRole('region',{name:'Backlog',exact:true});
-    await product.getByRole('button',{name:'Tạo công việc',exact:true}).click();
+    await product.getByRole('button',{name:'Tạo công việc trong Backlog',exact:true}).click();
     const createChild=page.getByRole('dialog',{name:'Tạo công việc',exact:true});
     const childName=tag+' Công việc con';
     assert.equal(await createChild.getByLabel('Tìm công việc cha',{exact:true}).count(),0);

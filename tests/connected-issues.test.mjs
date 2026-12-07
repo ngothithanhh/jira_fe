@@ -92,3 +92,10 @@ test('BFF bảo vệ Origin/Bearer và chuyển đúng hợp đồng issue, khô
     assert.equal(stale.status,409); assert.match((await stale.json()).message,/Tải lại/); assert.equal(stale.headers.has('set-cookie'),false);
   } finally { globalThis.fetch=previous; }
 });
+
+test('create accepts optional assignee and sprint but rejects invalid IDs before dispatch',()=>{
+ const body={projectId:2,issueTypeId:5,summary:'Assigned',priority:'MEDIUM'};
+ assert.deepEqual(JSON.parse(issueBody('create',{...body,assigneeId:7,sprintId:9})),{summary:'Assigned',priority:'MEDIUM',projectId:2,issueTypeId:5,assigneeId:7,sprintId:9});
+ assert.deepEqual(JSON.parse(issueBody('create',{...body,assigneeId:null,sprintId:null})),body);
+ for(const key of ['assigneeId','sprintId'])for(const value of [0,-1,'7',1.5,2147483648])assert.throws(()=>issueBody('create',{...body,[key]:value}));
+});

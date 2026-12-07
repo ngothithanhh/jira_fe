@@ -1,7 +1,8 @@
 'use client';
+import {STATUS_STYLES} from '@/components/project-ui/theme';
 import {SelectField} from '@/components/project-ui/select-field';
 import {useRef,useState,type FormEvent} from 'react';
-import { Btn, Field, InlineAlert, Modal, TextInput } from '@/components/project-ui/kit';
+import { Btn, Field, InlineAlert, Modal, TextInput, StatusLozenge } from '@/components/project-ui/kit';
 import {useIssueWrite,useIssueReferences,useIssueContext} from '../issues/queries';
 import {orderedColumns,type BoardDto,type ColumnDto,type CardDto} from './model';
 import type {StatusDto} from '../issues/model';
@@ -63,9 +64,9 @@ function ColumnForm({column,board,statuses,cards,disabled,send}:{column:ColumnDt
       <Field label="Tên cột" required className="min-w-[160px] flex-1">{(p)=><TextInput {...p} required maxLength={100} value={name} disabled={disabled} onChange={(e)=>setName(e.target.value)}/>}</Field>
       <Field label="Giới hạn WIP" hint={`0: không giới hạn · tải hiện tại ${load}`} className="w-40">{(p)=><TextInput {...p} type="number" required min={0} max={2147483647} step={1} value={wip} disabled={disabled} onChange={(e)=>setWip(e.target.value)}/>}</Field><Btn type="submit" disabled={disabled}>Lưu cột</Btn>
     </form>
-    <div className="flex flex-wrap gap-2">{column.mappedStatusIds.map((id)=><span className="flex items-center gap-1 rounded bg-[#f4f5f7] px-2 py-1 text-xs" key={id}>{statuses.find((s)=>s.statusId===id)?.statusName||`Status ${id}`}<Btn size="icon" variant="subtle" disabled={disabled} aria-label={`Gỡ ánh xạ ${id}`} onClick={()=>{if(window.confirm('Gỡ ánh xạ sẽ đưa các issue mang trạng thái này vào nhóm Chưa phân cột. Tiếp tục?'))void send(`boards/columns/map-status?columnId=${column.columnId}&statusId=${id}`,'DELETE',undefined,'Đã gỡ ánh xạ');}}>×</Btn></span>)}</div>
+    <div className="flex flex-wrap gap-2">{column.mappedStatusIds.map((id)=><span className="flex items-center gap-1 text-xs" key={id}><StatusLozenge name={statuses.find(s=>s.statusId===id)?.statusName||`Status ${id}`} category={statuses.find(s=>s.statusId===id)?.statusCategory||'TO_DO'}/><Btn size="icon" variant="subtle" disabled={disabled} aria-label={`Gỡ ánh xạ ${id}`} onClick={()=>{if(window.confirm('Gỡ ánh xạ sẽ đưa các issue mang trạng thái này vào nhóm Chưa phân cột. Tiếp tục?'))void send(`boards/columns/map-status?columnId=${column.columnId}&statusId=${id}`,'DELETE',undefined,'Đã gỡ ánh xạ');}}>×</Btn></span>)}</div>
     <form className="flex items-end gap-2" onSubmit={(e)=>{e.preventDefault();if(status)void send('boards/columns/map-status','POST',{columnId:column.columnId,statusId:Number(status)},'Đã ánh xạ trạng thái',()=>setStatus(''));}}>
-      <Field label="Trạng thái cần ánh xạ" className="flex-1">{(p)=><SelectField {...p} value={status} disabled={disabled} onValueChange={nextValue=>setStatus(nextValue)}><option value="">Chọn trạng thái</option>{statuses.map((s)=>{const owner=board.columns.find((c)=>c.mappedStatusIds.includes(s.statusId));return <option key={s.statusId} value={s.statusId} disabled={!!owner}>{s.statusName}{owner?` · đang ở ${owner.columnName}`:''}</option>;})}</SelectField>}</Field><Btn type="submit" disabled={disabled||!status}>Ánh xạ</Btn>
+      <Field label="Trạng thái cần ánh xạ" className="flex-1">{(p)=><SelectField {...p} className={status?STATUS_STYLES[statuses.find(s=>s.statusId===Number(status))?.statusCategory||'TO_DO']:undefined} value={status} disabled={disabled} onValueChange={nextValue=>setStatus(nextValue)}><option value="">Chọn trạng thái</option>{statuses.map((s)=>{const owner=board.columns.find((c)=>c.mappedStatusIds.includes(s.statusId));return <option key={s.statusId} value={s.statusId} disabled={!!owner}>{s.statusName}{owner?` · đang ở ${owner.columnName}`:''}</option>;})}</SelectField>}</Field><Btn type="submit" disabled={disabled||!status}>Ánh xạ</Btn>
     </form>
     {deleting?<div className="flex flex-wrap items-center gap-2 text-xs"><span>Xóa cột này? Cột còn issue sẽ bị từ chối.</span><Btn variant="danger" disabled={disabled} onClick={()=>void send(`boards/columns/${column.columnId}`,'DELETE',undefined,'Đã xóa cột')}>Xác nhận xóa cột</Btn><Btn disabled={disabled} onClick={()=>setDeleting(false)}>Hủy</Btn></div>:<Btn variant="subtle" disabled={disabled} onClick={()=>setDeleting(true)}>Xóa cột</Btn>}
   </section>;

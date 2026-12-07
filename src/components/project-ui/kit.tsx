@@ -189,11 +189,11 @@ export function Avatar({ name, src, size = 24, title }: { name: string | null; s
 }
 
 const categoryClass = STATUS_STYLES;
-/** Màu theo category và luôn kèm chữ, không chỉ dựa vào màu. */
+/** Mọi màn dùng cùng nhãn/màu theo category API; bỏ chấm trang trí để trạng thái gọn và đồng nhất. */
 export function StatusLozenge({ name, category, className }: { name: string; category: keyof typeof categoryClass; className?: string }) {
   return (
     <span title={name} className={cn('inline-flex max-w-[240px] items-center gap-1.5 rounded px-2 py-1 text-xs font-semibold leading-4', categoryClass[category], className)}>
-      <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-current"/>{name}
+      {name}
     </span>
   );
 }

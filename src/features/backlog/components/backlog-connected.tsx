@@ -60,6 +60,7 @@ export function BacklogConnected({ projectId }: { projectId: number }) {
           summary: draft.title.trim(),
           issueTypeId: draft.typeId,
           priority: draft.priority,
+          ...(draft.sprintId !== undefined ? {sprintId:draft.sprintId} : {}),
         }),
       );
     },

@@ -1,11 +1,8 @@
-import { notFound, redirect } from 'next/navigation';
-import { getCurrent } from '@/features/auth/queries';
-import { BacklogConnected } from '@/features/backlog/components/backlog-connected';
+import {notFound,redirect} from 'next/navigation';
 
-/** projectId từ URL là ID projects; giữ kiểm đăng nhập server hiện có trước khi render trang dùng API thật. */
-export default async function ProjectBacklogPage({ params }: { params: { projectId: string } }) {
-  const projectId = Number(params.projectId);
-  if (!Number.isSafeInteger(projectId) || projectId <= 0) notFound();
-  if (!(await getCurrent())) redirect('/sign-in');
-  return <BacklogConnected projectId={projectId} />;
+/** Bookmark backlog cũ đi vào form/cookie hiện tại; projectId là ID projects, không phải workspace legacy. */
+export default function Page({params}:{params:{projectId:string}}){
+  // Chỉ ID DB hợp lệ được ghép đường dẫn; /app tự kiểm phiên và quyền của đúng project trước khi hiển thị.
+  if(!/^[1-9]\d*$/.test(params.projectId)||Number(params.projectId)>2147483647)notFound();
+  redirect(`/app/projects/${params.projectId}/backlog`);
 }

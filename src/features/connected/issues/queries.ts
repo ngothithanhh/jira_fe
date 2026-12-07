@@ -94,15 +94,15 @@ export function useIssueWrite(projectId: number) {
   const locked = useRef(false);
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState('');
-  const refresh = async () => {
+  const refresh = async (strict=false) => {
     // Issue/sprint/config thay đổi phải làm mới cả board, kể cả khi người dùng đang mở nó ở màn khác cùng cache.
     await Promise.all(['issues','issue','planning','projects','project','board','board-catalog','reports','notifications','lookups'].map((domain) => client.invalidateQueries({
       predicate: (q) => q.queryKey[0] === 'connected' && q.queryKey[1] === domain && q.queryKey[2] === actor
         && (domain === 'projects' || domain === 'notifications' || q.queryKey[3] === projectId),
-    })));
+      },{throwOnError:strict})));
   };
   // Giữ vị trí tham số message cho caller hiện có; thao tác chỉ cập nhật dữ liệu, không phát thông báo kết quả.
-  async function run<T>(path: string, init: RequestInit, _message: string, complete?: (data: T) => void, canDispatch: () => boolean = () => true, onSaved?: (data: T) => void): Promise<T> {
+  async function run<T>(path: string, init: RequestInit, _message: string, complete?: (data: T) => void, canDispatch: () => boolean = () => true, onSaved?: (data: T) => void, options: {validateResult?:(value:unknown)=>boolean;requireFreshQueries?:boolean} = {}): Promise<T> {
     if (locked.current || !actor) throw new ConnectedError(409,'Một thao tác đang được xử lý.');
     locked.current = true; setBusy(true); setError('');
     const current = capture();
@@ -111,6 +111,8 @@ export function useIssueWrite(projectId: number) {
       // Không dùng nó để bỏ completion sau commit: dữ liệu refetch lỗi sau ghi vẫn cần invalidate và báo kết quả đã xác nhận.
       const result = await connectedMutation<T>(path,actor,init,() => current() && canDispatch());
       if (!current()) throw new ConnectedError(409,'Phiên đã thay đổi.');
+      // Form tạo phải nhận đúng issue đã xác nhận; HTTP thành công với JSON hỏng/rỗng không được đóng form như đã lưu.
+      if(options.validateResult&&!options.validateResult(result))throw new ConnectedError(0,'Chưa xác nhận được công việc vừa tạo. Tải lại trang để kiểm tra.');
       // Response ghi issue đã được BE commit là snapshot mới nhất đã xác nhận; refetch lỗi vẫn giữ dữ liệu này.
       const saved = result as IssueDto | undefined;
       if (saved && typeof saved.issueId === 'number' && saved.projectId === projectId && typeof saved.summary === 'string') {
@@ -118,7 +120,8 @@ export function useIssueWrite(projectId: number) {
           cached && cached.version !== null && saved.version !== null && cached.version > saved.version ? cached : saved);
       }
       onSaved?.(result);
-      await refresh();
+      // Tạo mới cần biết lỗi refetch sau commit để khóa gửi lại; các caller cũ giữ cách refresh hiện có.
+      await refresh(options.requireFreshQueries===true);
       // Có thể người khác đã ghi C sau response B và GET đã đọc C; completion phải dùng snapshot mới nhất đã xác nhận.
       const completed = await completeConnectedMutation(actor,current,() => {
         // Đọc trong callback sau khi lấy khóa/kiểm auth; refetch có thể đã cập nhật cache trong thời gian chờ đó.

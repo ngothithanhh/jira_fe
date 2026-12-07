@@ -34,7 +34,7 @@ function PlanningScreen({projectId}:{projectId:number}) {
   const planning = usePlanning(projectId);
   const write = useIssueWrite(projectId);
   const sprintWrite = useSprintWrite(actor, projectId);
-  const [create, setCreate] = useState(false);
+  const [create, setCreate] = useState<{sprintId:number|null;sprintName?:string}|null>(null);
   const [sprintDialog, setSprintDialog] = useState<SprintDialogSelection | null>(null);
   const [selected,setSelected] = useState<number | null>(null);
   const [localError,setLocalError] = useState('');
@@ -89,15 +89,15 @@ function PlanningScreen({projectId}:{projectId:number}) {
     {error && <div className="mb-4"><InlineAlert tone="error">{error.message} Dữ liệu đang hiển thị là lần tải trước. <Btn onClick={() => { void refs.refetch(); void planning.refetch(); }}>Thử lại</Btn></InlineAlert></div>}
     {(write.error || localError || sprintWrite.uncertain && !sprintDialog) && <div className="mb-4"><InlineAlert tone="error">{write.error || localError || sprintWrite.error || 'Chưa xác nhận được kết quả sửa hoặc xóa sprint. Hãy tải lại trang.'}</InlineAlert></div>}
     <BacklogView data={planning.data} actions={safeActions} busy={busy} writeDisabled={!!error} showLocalErrors={false} onOpenIssue={setSelected}
-      header={<PageHeading title="Backlog" description="Lập kế hoạch sprint và sắp xếp công việc." actions={<><Btn disabled={planning.isFetching||busy} onClick={()=>{void refs.refetch();void planning.refetch();}}><RefreshCw/>Tải lại</Btn>{permitted('CREATE_ISSUE')&&<Btn variant="primary" disabled={busy||!!error||!planning.data.issueTypes.length} onClick={()=>setCreate(true)}><Plus/>Tạo công việc</Btn>}</>}/>}
+      header={createSprint=><PageHeading title="Backlog" description="Lập kế hoạch sprint và sắp xếp công việc." actions={<><Btn disabled={planning.isFetching||busy} onClick={()=>{void refs.refetch();void planning.refetch();}}><RefreshCw/>Tải lại</Btn>{canSprint&&<Btn variant="primary" disabled={busy||!!error} onClick={createSprint}><Plus/>Tạo sprint</Btn>}</>}/>}
       moveScope={actor+':'+projectId}
       renderAssigneeAvatar={issue=><ConnectedAvatar userId={issue.assigneeId} projectId={projectId} name={issue.assignee} size={24}/>}
       renderAssigneeFilter={(value,onChange)=><ConnectedEntityPicker className="w-full sm:w-64" kind="members" projectId={projectId} label="Lọc người phụ trách" value={value} onValueChange={onChange}
         special={[{value:'',label:'Mọi người phụ trách'},{value:'__none',label:'Chưa phân công'}]}/>}
-      onCreateIssue={() => setCreate(true)}
+      onCreateIssue={sprintId => setCreate({sprintId,sprintName:planning.data?.sprints.find(s=>s.id===sprintId)?.name})}
       onManageSprint={sprintWrite.uncertain ? undefined : openSprintDialog}
       permissions={{create:!error && permitted('CREATE_ISSUE'),edit:!error && canEdit,sprint:!error && canSprint,rank:!error && (canEdit || canSprint)}} />
-    {create && <CreateIssue projectId={projectId} onClose={() => setCreate(false)} blocked={readFailed || busy} />}
+    {create && <CreateIssue projectId={projectId} sprintId={create.sprintId} sprintName={create.sprintName} onClose={() => setCreate(null)} blocked={readFailed || busy || (create.sprintId!==null&&!planning.data.sprints.some(s=>s.id===create.sprintId))} />}
     {sprintDialog && <SprintDialog selection={sprintDialog} busy={busy} uncertain={sprintWrite.uncertain}
       blocked={readFailed || !canSprint || currentSprint?.state !== sprintDialog.sprint.state}
       error={sprintWrite.error} close={() => setSprintDialog(null)} retry={() => void sprintWrite.retry()}

@@ -80,14 +80,14 @@ export function BacklogView({
   busy?: boolean;
   permissions?: { create: boolean; edit: boolean; sprint: boolean; rank: boolean };
   onOpenIssue?: (id: number) => void;
-  onCreateIssue?: () => void;
+  onCreateIssue?: (sprintId:number|null) => void;
   showLocalErrors?: boolean;
   writeDisabled?: boolean;
   onManageSprint?: (sprintId: number, operation: 'edit' | 'delete') => void;
   renderAssigneeFilter?: (value:string,onChange:(value:string)=>void) => ReactNode;
   renderAssigneeAvatar?: (issue:PlanningIssue)=>ReactNode;
   moveScope?:string;
-  header?:ReactNode;
+  header?:ReactNode|((createSprint:()=>void)=>ReactNode);
 }) {
   const [search, setSearch] = useState('');
   const [person, setPerson] = useState('');
@@ -96,6 +96,7 @@ export function BacklogView({
   const [expandedIssues, setExpandedIssues] = useState<Set<number>>(new Set());
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [dialog, setDialog] = useState<'issue' | 'sprint' | null>(null);
+  const [createTarget,setCreateTarget] = useState<number|null>(null);
   const [complete, setComplete] = useState<PlanningSprint | null>(null);
   const [completeTarget,setCompleteTarget]=useState('');
   const [sprintSearch,setSprintSearch]=useState('');
@@ -148,7 +149,11 @@ export function BacklogView({
     return { ...group, rows, shown };
   });
   const createIssue = actions.createIssue;
-  const openCreateIssue = onCreateIssue ?? (() => setDialog('issue'));
+  // Hàng cuối nhóm truyền đúng sprints.sprint_id; null là product backlog, không tự gọi thêm/gỡ sau khi tạo.
+  const openCreateIssue = (sprintId:number|null=null) => {
+    if(onCreateIssue){onCreateIssue(sprintId);return;}
+    setCreateTarget(sprintId);setDialog('issue');
+  };
   // Controller chịu trách nhiệm rollback/refetch; view chỉ hiện lỗi, không phát thông báo kết quả.
   async function execute(action: () => Promise<void>) {
     if (writeDisabled) return false;
@@ -202,17 +207,17 @@ export function BacklogView({
     <>
       {localError&&<InlineAlert tone="error">{localError}</InlineAlert>}
       {moveUncertain&&!move&&<InlineAlert tone="warning">Chưa xác nhận được kết quả chuyển công việc. <button type="button" className="underline" onClick={()=>window.location.reload()}>Tải lại backlog</button></InlineAlert>}
-      {/* Tiêu đề và hành động chính theo bố cục Jira; tạo sprint nằm sau nhóm backlog để không lặp CTA. */}
-      {header ?? <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+      {/* Tạo sprint ở đầu trang; tạo issue chỉ còn hàng ngang cuối từng nhóm như Jira. */}
+      {typeof header==='function'?header(()=>setDialog('sprint')):header ?? <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-[24px] font-medium leading-8 text-[#172b4d]">Backlog</h1>
         <div className="flex items-center gap-2">
           <Button
             className={primaryAction}
             size="sm"
-            onClick={openCreateIssue}
-            disabled={busy || !permissions.create || !data.issueTypes.length || (!onCreateIssue && !createIssue)}
+            onClick={() => setDialog('sprint')}
+            disabled={busy || writeDisabled || !permissions.sprint}
           >
-            <Plus /> Tạo công việc
+            <Plus /> Tạo sprint
           </Button>
         </div>
       </div>}
@@ -507,11 +512,12 @@ export function BacklogView({
                         </div>
                       )}
                     </Droppable>
-                    {group.id === null && (
+                    {(
                       <button
-                        disabled={busy || !permissions.create || !data.issueTypes.length || (!onCreateIssue && !createIssue)}
-                        className="flex w-full items-center gap-2 px-8 pb-3 pt-1 text-[13px] text-[#6b778c] hover:text-[#0052cc] disabled:opacity-40"
-                        onClick={openCreateIssue}
+                        disabled={busy || writeDisabled || !permissions.create || (group.id !== null && !permissions.sprint) || !data.issueTypes.length || (!onCreateIssue && !createIssue)}
+                        aria-label={'Tạo công việc trong '+group.name}
+                        className="flex min-h-10 w-full items-center gap-2 border border-dashed border-[#dcdfe4] bg-white px-6 py-2 text-left text-[13px] text-[#626f86] hover:bg-[#f7f8f9] hover:text-[#0052cc] disabled:opacity-40"
+                        onClick={()=>openCreateIssue(group.id)}
                       >
                         <Plus size={15} /> Tạo công việc
                       </button>
@@ -534,17 +540,6 @@ export function BacklogView({
           })}
         </div>
       </DragDropContext>
-      <div className="mt-3 flex justify-end">
-        <Button
-          variant="secondary"
-          className={secondaryAction}
-          size="sm"
-          onClick={() => setDialog('sprint')}
-          disabled={busy || !permissions.sprint}
-        >
-          Tạo sprint
-        </Button>
-      </div>
       <Dialog
         open={dialog !== null}
         onOpenChange={(open) => {
@@ -560,7 +555,7 @@ export function BacklogView({
             <DialogDescription>
               {writeDisabled ? 'Dữ liệu chưa tải được. Đóng hộp thoại và thử tải lại.' : dialog === 'sprint'
                 ? 'Nhập tên, mục tiêu và thời gian của sprint.'
-                : 'Công việc mới sẽ được thêm vào backlog của dự án.'}
+                : createTarget === null ? 'Công việc mới sẽ được thêm vào backlog của dự án.' : 'Công việc mới sẽ được tạo trong sprint đã chọn.'}
             </DialogDescription>
           </DialogHeader>
           {dialog && (
@@ -589,6 +584,7 @@ export function BacklogView({
                             title: String(form.get('name')),
                             typeId: Number(form.get('typeId')),
                             priority: String(form.get('priority')),
+                            ...(createTarget !== null ? {sprintId:createTarget} : {}),
                           }),
                       );
                 if (success) setDialog(null);
