@@ -1,14 +1,9 @@
 import { redirect } from 'next/navigation';
 
-import { SignInCard } from '@/features/auth/components/sign-in-card';
-import { getCurrent } from '@/features/auth/queries';
-
-const SignInPage = async () => {
-  const user = await getCurrent();
-
-  if (user) redirect('/');
-
-  return <SignInCard />;
-};
-
-export default SignInPage;
+/** Link đăng nhập cũ dùng form /app với cookie hiện tại; returnTo chỉ là query, đích cuối được safeReturnTo kiểm tra. */
+export default function SignInPage({ searchParams }: { searchParams: { returnTo?: string | string[] } }) {
+  // Chỉ giữ một returnTo để tiếp tục lời mời; bỏ tham số trùng và các query khác, không mang credential cũ sang.
+  const value = searchParams.returnTo;
+  const query = typeof value === 'string' ? '?returnTo=' + encodeURIComponent(value) : '';
+  redirect('/app/sign-in' + query);
+}
