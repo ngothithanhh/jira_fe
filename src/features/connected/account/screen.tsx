@@ -1,4 +1,5 @@
 'use client';
+import {UserRound,ShieldCheck} from 'lucide-react';
 import {AccountAvatarEditor} from '../avatars/editor';
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -149,7 +150,7 @@ function AccountForm({ context }: { context: AccountContext }) {
           </div>
         </div>
         <div className="min-w-0 space-y-5">
-        <Card title="Thông tin cá nhân">
+        <Card title="Thông tin cá nhân" icon={<UserRound/>}>
           <form className="space-y-4" onSubmit={saveProfile}>
             <Field label="Tên người dùng" layout="row" required>{(props) => (
               <TextInput {...props} required maxLength={50} value={profile.userName} disabled={pending !== null || profileUncertain}
@@ -168,7 +169,7 @@ function AccountForm({ context }: { context: AccountContext }) {
             </div>
           </form>
         </Card>
-        <Card title="Đổi mật khẩu">
+        <Card title="Đổi mật khẩu" icon={<ShieldCheck/>}>
           <form className="space-y-4" onSubmit={savePassword}>
             <p className="text-sm text-[#42526e]">Đổi mật khẩu sẽ kết thúc các phiên hiện tại của tài khoản.</p>
             {([

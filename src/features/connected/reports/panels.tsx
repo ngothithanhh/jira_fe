@@ -1,3 +1,4 @@
+import {Target,CircleCheck,Clock,ListChecks,CircleAlert} from 'lucide-react';
 import {MetricCard} from '@/components/project-ui/metric-card';
 import {BurndownChart} from './burndown-chart';
 import { Card, EmptyState, InlineAlert, tableClass, tdClass, thClass } from '@/components/project-ui/kit';
@@ -17,7 +18,8 @@ function reportTime(value: string | null) {
 
 /** Snapshot lấy nguyên giá trị BE chốt; thiếu dữ liệu hiển thị rõ, không dùng số liệu hiện tại bù vào. */
 function SnapshotCard({title,value,count,tone}:{title:string;value:number|null;count:number|null;tone:'blue'|'green'}){
-  return <Card title={title}><dl className="grid grid-cols-2 gap-4 divide-x divide-[#e4e9f1]">
+  // Chỉ dùng sắc xanh hoàn thành khi đã có giá trị chốt; snapshot chưa có dữ liệu dùng màu trung tính.
+  return <Card title={title} icon={tone==='green'?<CircleCheck/>:<Target/>} tone={value===null?'neutral':tone}><dl className="grid grid-cols-2 gap-4 divide-x divide-[#e4e9f1]">
     <div><dt className="text-xs text-[#44546f]">Điểm</dt><dd className={`mt-2 break-words ${value===null?'text-sm text-[#5e6c84]':'text-2xl font-semibold tabular-nums '+(tone==='green'?'text-[#216e4e]':'text-[#0052cc]')}`}>{points(value)}</dd></div>
     <div className="pl-4"><dt className="text-xs text-[#44546f]">Công việc</dt><dd className={count===null?'mt-2 text-sm text-[#5e6c84]':'mt-2 text-2xl font-semibold tabular-nums text-[#172b4d]'}>{points(count)}</dd></div>
   </dl></Card>;
@@ -36,10 +38,10 @@ export function SummaryPanel({ sprint, data }: { sprint: ReportSprint; data: Sum
       <section aria-label="Số liệu hiện tại" className="space-y-3">
         <h2 className="text-sm font-semibold text-[#172b4d]">Số liệu hiện tại</h2>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <MetricCard label="Tổng điểm" value={points(current.totalPoints)} detail="điểm" tone="blue"/>
-          <MetricCard label="Điểm còn lại" value={points(current.remainingPoints)} detail="điểm"/>
-          <MetricCard label="Tổng số việc" value={points(current.issueCount)} detail="công việc"/>
-          <MetricCard label="Việc chưa xong" value={points(current.remainingCount)} detail="công việc" tone={current.remainingCount>0?'red':'neutral'}/>
+          <MetricCard label="Tổng điểm" icon={<Target/>} value={points(current.totalPoints)} detail="điểm" tone="blue"/>
+          <MetricCard label="Điểm còn lại" icon={<Clock/>} tone="blue" value={points(current.remainingPoints)} detail="điểm"/>
+          <MetricCard label="Tổng số việc" icon={<ListChecks/>} tone="blue" value={points(current.issueCount)} detail="công việc"/>
+          <MetricCard label="Việc chưa xong" icon={<CircleAlert/>} value={points(current.remainingCount)} detail="công việc" tone={current.remainingCount>0?'red':'neutral'}/>
         </div>
         {current.invalidEstimateCount > 0 && <p className="text-sm text-[#974f0c]">{current.invalidEstimateCount} công việc có estimate không hợp lệ.</p>}
       </section>

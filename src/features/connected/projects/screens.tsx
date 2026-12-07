@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useParams, usePathname, useRouter } from 'next/navigation';
 import { useMutation } from '@tanstack/react-query';
-import { Home, MoreHorizontal, Settings2, History, ListChecks, ListTodo, Columns3, Users, ChartNoAxesCombined } from 'lucide-react';
+import { Home, MoreHorizontal, Settings2, History, ListChecks, ListTodo, Columns3, Users, ChartNoAxesCombined, CalendarDays, Timer, Info, AlertTriangle } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Btn, Card, Field, TextInput, TabBar, FONT, InlineAlert, StateView } from '@/components/project-ui/kit';
 import { ProjectFields, ProjectsListView, type ProjectDraft, type ProjectListItem } from '@/components/project-ui/project-views';
@@ -82,7 +82,7 @@ export function ConnectedProjectOverview() {
   const p = data.project;
   // Số liệu và link giữ ID project đang mở; bố cục chỉ gom các phần đọc thật thành hai hàng cân đối.
   return <div className="max-w-7xl space-y-6"><PageHeading title="Tổng quan dự án" description={p.description||'Tiến độ, công việc và hoạt động của nhóm.'} />
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[{label:'Công việc',value:p.issueCount,href:'issues'},{label:'Thành viên',value:p.memberCount,href:'members'},{label:'Sprint',value:p.sprintCount,href:'backlog'},{label:'Sprint đang chạy',value:p.activeSprintName||'Chưa có',href:'board'}].map(({label,value,href})=><MetricCard key={label} label={label} value={value} href={'/app/projects/'+p.projectId+'/'+href} tone="blue"/>)}</div>
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[{label:'Công việc',value:p.issueCount,href:'issues',icon:<ListChecks/>},{label:'Thành viên',value:p.memberCount,href:'members',icon:<Users/>},{label:'Sprint',value:p.sprintCount,href:'backlog',icon:<CalendarDays/>},{label:'Sprint đang chạy',value:p.activeSprintName||'Chưa có',href:'board',icon:<Timer/>}].map(({label,value,href,icon})=><MetricCard key={label} label={label} value={value} icon={icon} href={'/app/projects/'+p.projectId+'/'+href} tone="blue"/>)}</div>
     <OverviewPanels project={p}/>
   </div>;
 }
@@ -127,19 +127,19 @@ function ProjectSettingsForm({ project, canEdit, canDelete }: { project: Project
   return <div className="space-y-5">
     {!canEdit && <InlineAlert tone="info">Bạn chỉ được xem thông tin dự án.</InlineAlert>}
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_260px]">
-      <Card title="Thông tin chung">
+      <Card title="Thông tin chung" icon={<Info/>}>
         <form className="space-y-5" onSubmit={submit}>
           {save.isError && <InlineAlert tone="error">{save.error.message}</InlineAlert>}
           <ProjectFields draft={draft} errors={errors} keyReadOnly showKey={false} disabled={!canEdit || busy} onChange={(field, value) => setDraft((f) => ({ ...f, [field]: value }))} />
           {canEdit && <div className="flex flex-wrap justify-end gap-2 border-t border-[#e4e9f1] pt-4"><Btn variant="subtle" disabled={!dirty || busy} onClick={() => { setDraft(initial()); setErrors({}); save.reset(); }}>Hủy</Btn><Btn type="submit" variant="primary" disabled={!dirty || busy}>{busy ? 'Đang lưu…' : 'Lưu'}</Btn></div>}
         </form>
       </Card>
-      <Card title="Thông tin dự án"><div className="space-y-5">
+      <Card title="Thông tin dự án" icon={<Info/>}><div className="space-y-5">
         <Field label="Mã dự án" hint="Không đổi được sau khi tạo.">{props=><TextInput {...props} value={project.projectKey} disabled readOnly/>}</Field>
         <dl className="border-t border-[#e4e9f1] pt-4 text-sm"><dt className="text-xs font-semibold text-[#6b778c]">Trưởng dự án</dt><dd className="mt-2 break-words text-[#172b4d]">{project.leader?.userName || 'Chưa có người phụ trách'}</dd></dl>
       </div></Card>
     </div>
-    {canDelete && <Card title="Vùng nguy hiểm" className="border-[#ffbdad] [&>div:first-child]:border-[#ffbdad] [&>div:first-child]:bg-[#fff5f2] [&_h2]:text-[#bf2600]" bodyClassName="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between"><p className="max-w-2xl text-sm text-[#42526e]">Chỉ xóa được khi dự án không còn công việc, sprint, board hoặc thành viên khác chủ dự án.</p><Btn variant="danger" onClick={() => setDeleting(true)}>Xóa dự án</Btn></Card>}
+    {canDelete && <Card title="Vùng nguy hiểm" icon={<AlertTriangle/>} tone="red" bodyClassName="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between"><p className="max-w-2xl text-sm text-[#42526e]">Chỉ xóa được khi dự án không còn công việc, sprint, board hoặc thành viên khác chủ dự án.</p><Btn variant="danger" onClick={() => setDeleting(true)}>Xóa dự án</Btn></Card>}
     {deleting && <DeleteConnectedProject project={projectItem(project)} onClose={() => setDeleting(false)} onDeleted={() => router.replace('/app/projects')} />}
   </div>;
 }

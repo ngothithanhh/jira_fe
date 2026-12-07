@@ -39,7 +39,8 @@ import { cn } from '@/lib/utils';
  */
 
 export {FONT} from './theme';
-import {FONT,CARD_SURFACE} from './theme';
+import {FONT,CARD_SURFACE,SURFACE_TONES,type SurfaceTone} from './theme';
+import {SectionIcon} from './section-icon';
 import {SelectField} from './select-field';
 
 const buttonBase =
@@ -493,7 +494,7 @@ export function TabBar<T extends string>({ tabs, value, onChange, label }: { tab
           data-tab={tab.value}
           className={cn(
             'shrink-0 whitespace-nowrap border-b-[3px] px-2 py-2.5 text-sm font-medium focus-visible:outline-offset-[-3px] disabled:opacity-40',
-            value === tab.value ? 'border-[#0052cc] bg-[#e9f2ff] font-semibold text-[#0052cc]' : 'border-transparent text-[#42526e] hover:border-[#c1c7d0]',
+            value === tab.value ? 'border-[#0052cc] bg-[#dce9ff] font-semibold text-[#0052cc]' : 'border-transparent text-[#42526e] hover:border-[#c1c7d0]',
           )}
         >
           {tab.label}
@@ -507,13 +508,14 @@ export const tableClass = 'w-full border-collapse text-left text-sm text-[#172b4
 export const thClass = 'whitespace-nowrap border-b-2 border-[#dfe1e6] px-3 py-3 text-xs font-semibold text-[#44546f]';
 export const tdClass = 'border-b border-[#ebecf0] px-3 py-2.5 align-middle';
 
-/** Card chỉ trình bày dữ liệu caller cấp; các trang dùng cùng màu/spacing, không thay icon hay luồng API. */
-export function Card({ title, children, action, className, bodyClassName }: { title?: string; children: ReactNode; action?: ReactNode; className?: string; bodyClassName?: string }) {
+/** Card dùng màu/icon caller cấp để nhận diện khối; không tự suy trạng thái nghiệp vụ hoặc gọi API. */
+export function Card({ title, children, action, className, bodyClassName,icon,tone='blue' }: { title?: string; children: ReactNode; action?: ReactNode; className?: string; bodyClassName?: string;icon?:ReactNode;tone?:SurfaceTone }) {
+  const palette=SURFACE_TONES[tone];
   return (
-    <section className={cn(CARD_SURFACE, className)}>
+    <section className={cn(CARD_SURFACE,palette.border, className)}>
       {title && (
-        <div className="flex items-center justify-between gap-2 border-b border-[#e4e9f1] bg-[#f8faff] px-4 py-3 sm:px-5">
-          <h2 className="text-sm font-semibold text-[#172b4d]">{title}</h2>
+        <div className={cn('flex items-center justify-between gap-2 border-b px-4 py-3 sm:px-5',palette.border,palette.header)}>
+          <h2 className={cn('flex min-w-0 items-center gap-3 text-sm font-semibold',palette.text)}>{icon&&<SectionIcon tone={tone}>{icon}</SectionIcon>}<span>{title}</span></h2>
           {action}
         </div>
       )}
