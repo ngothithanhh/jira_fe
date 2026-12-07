@@ -48,15 +48,15 @@ export function useConfiguration<K extends keyof Catalog>(kind:K,projectId?:numb
     }});
 }
 
-/** Catalog dùng admin gate; workflow project cần MANAGE_WORKFLOW, issue type giữ MANAGE_BOARD/UPDATE_PROJECT. Kiểm lại trước gửi. */
-export function useConfigurationWrite(projectId?:number,scope:'types'|'workflow'='types'){
+/** Catalog dùng admin gate; cấu hình ghi theo project chỉ còn workflow, cần MANAGE_WORKFLOW trước gửi. */
+export function useConfigurationWrite(projectId?:number){
   const session=useSession(),actor=session.data?.user.userId,client=useQueryClient(),capture=useProjectMutationScope();
   const locked=useRef(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[uncertain,setUncertain]=useState(false);
   const domains=new Set(['configuration','config-gate','issue-refs','issue','issues','planning','board','board-catalog','transitions','project','projects','reports','lookups']);
   const affected=(q:{queryKey:readonly unknown[]})=>{
     const key=q.queryKey;if(key[0]!=='connected'||key[2]!==actor||typeof key[1]!=='string'||!domains.has(key[1]))return false;
     if(projectId===undefined)return true;
-    return key[1]==='configuration'?key[3]===(scope==='workflow'?'rules':'project-types')&&key[4]===projectId:key[1]==='projects'||key[3]===projectId;
+    return key[1]==='configuration'?key[3]==='rules'&&key[4]===projectId:key[1]==='projects'||key[3]===projectId;
   };
   /** Khóa bấm đôi qua completion; đã commit nhưng probe/refetch lỗi thì yêu cầu reload, không mở lại gửi âm thầm. */
   async function run(path:string,init:RequestInit,complete:()=>void){
@@ -66,8 +66,8 @@ export function useConfigurationWrite(projectId?:number,scope:'types'|'workflow'
       await connectedMutation(path,actor,init,()=>{
         if(!current())return false;
         if(projectId!==undefined){const key=projectKeys.detail(actor,projectId),data=client.getQueryData<{context:AccountContext}>(key);
-          // Workflow cần quyền riêng; không mượn MANAGE_BOARD/UPDATE_PROJECT của luồng issue type.
-          return client.getQueryState(key)?.status==='success'&&!!data&&(data.context.systemAdmin||(scope==='workflow'?data.context.projectPermissions.includes('MANAGE_WORKFLOW'):data.context.projectPermissions.some(p=>p==='MANAGE_BOARD'||p==='UPDATE_PROJECT')));}
+          // Project không còn ghi loại công việc; chỉ quyền workflow riêng được mở thao tác cấu hình tại đây.
+          return client.getQueryState(key)?.status==='success'&&!!data&&(data.context.systemAdmin||data.context.projectPermissions.includes('MANAGE_WORKFLOW'));}
         return client.getQueryState(configGateKey(actor))?.status==='success'&&client.getQueryData<AccountContext>(configGateKey(actor))?.systemAdmin===true;
       });
       await client.invalidateQueries({predicate:affected,refetchType:'none'});

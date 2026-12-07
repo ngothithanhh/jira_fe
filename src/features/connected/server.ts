@@ -168,8 +168,8 @@ export async function backendRoute(request: Request, path: string[]) {
   // Enabled chỉ là boolean; gán/gỡ role không có body. Kiểm trước gọi /me hoặc dispatch mutation.
   if(adminUser?.write){const raw=await request.text();if(raw.length>1024)return failure(413,'Dữ liệu quá dài.');
     try{body=adminUserBody(adminUser.kind,raw);}catch{return failure(400,'Dữ liệu quản trị người dùng không hợp lệ.');}}
-  if(configuration?.write&&['assign','default','delete'].includes(configuration.kind)&& (await request.text()).trim())return failure(400,'Thao tác này không nhận body.');
-  // Catalog chỉ nhận tên/nhóm hoặc hai ID status; gán/default/gỡ project không nhận actor/role từ body.
+  if(configuration?.write&&configuration.kind==='delete'&& (await request.text()).trim())return failure(400,'Thao tác này không nhận body.');
+  // Catalog chỉ nhận tên/nhóm hoặc hai ID status; mọi API gán/gỡ/default project đã đóng ở route guard.
   if(configuration&&['type','status','rule'].includes(configuration.kind)){
     const raw=await request.text();if(raw.length>4096)return failure(413,'Dữ liệu cấu hình quá dài.');
     try{body=configurationBody(configuration.kind as 'type'|'status'|'rule',JSON.parse(raw));}catch(error){return failure(400,error instanceof SyntaxError?'JSON không hợp lệ.':(error as Error).message);}

@@ -3,9 +3,9 @@ import {SelectField} from '@/components/project-ui/select-field';
 import Link from 'next/link';
 import {usePathname} from 'next/navigation';
 import {useState,type ReactNode} from 'react';
-import {Btn,Field,InlineAlert,Modal,TextInput,PageHeading,StateView,tableClass,thClass,tdClass,Card} from '@/components/project-ui/kit';
+import {Btn,Field,InlineAlert,Modal,TextInput,PageHeading,StateView,tableClass,thClass,tdClass} from '@/components/project-ui/kit';
 import {useConfiguration,useConfigurationGate,useConfigurationWrite,type IssueType,type Status,type Rule} from './queries';
-import {categories,type ProjectType} from './contract';
+import {categories} from './contract';
 import {useConnectedProject} from '../projects/queries';
 import {ConnectedError} from '../client';
 
@@ -28,7 +28,7 @@ export function ConfigurationAdmin({children}:{children:ReactNode}){
     <ReadError error={gate.error} retry={()=>void gate.refetch()}/>{children}</div>;
 }
 
-/** Lưu thành công chỉ đóng form và làm mới dữ liệu. Form dùng đúng trường API. Category bị khóa khi sửa; tên trùng hoặc liên kết sử dụng trả lỗi ngay trong modal. */
+/** Admin sửa danh mục chung; Task khóa sửa/xóa vì là mặc định toàn hệ thống. Lỗi ở modal, lưu chỉ đóng form/làm mới. */
 export function CatalogScreen({kind}:{kind:'types'|'statuses'}){
   const data=useConfiguration(kind),gate=useConfigurationGate(),write=useConfigurationWrite();
   const [draft,setDraft]=useState<{id?:number;name:string;category:Status['statusCategory']}|null>(null);
@@ -39,7 +39,7 @@ export function CatalogScreen({kind}:{kind:'types'|'statuses'}){
   const rows=(data.data||[]).map(row=>status?{id:(row as Status).statusId,name:(row as Status).statusName,category:(row as Status).statusCategory}:{id:(row as IssueType).issueTypeId,name:(row as IssueType).typeName,category:'TO_DO' as const});
   return <div className="space-y-4"><PageHeading title={title} actions={<Btn variant="primary" disabled={blocked} onClick={()=>{write.clearError();setDraft({name:'',category:'TO_DO'});}}>Thêm {title.toLowerCase()}</Btn>}/>
     <ReadError error={data.error} retry={()=>void data.refetch()}/>
-    {data.isPending?<p role="status">Đang tải danh mục…</p>:<div className="overflow-x-auto"><table className={tableClass}><thead><tr><th className={thClass}>Tên</th>{status&&<th className={thClass}>Nhóm cố định</th>}<th className={thClass}>Thao tác</th></tr></thead><tbody>{rows.map(row=><tr key={row.id}><td className={tdClass}>{row.name}</td>{status&&<td className={tdClass}>{labels[row.category]}</td>}<td className={tdClass}><Btn variant="subtle" disabled={blocked} onClick={()=>{write.clearError();setDraft(row);}}>Sửa</Btn><Btn variant="subtle" disabled={blocked} onClick={()=>{write.clearError();setRemoving(row);}}>Xóa</Btn></td></tr>)}</tbody></table>{!rows.length&&!data.isError&&<p className="py-6 text-sm">Chưa có danh mục.</p>}</div>}
+    {data.isPending?<p role="status">Đang tải danh mục…</p>:<div className="overflow-x-auto"><table className={tableClass}><thead><tr><th className={thClass}>Tên</th>{status&&<th className={thClass}>Nhóm cố định</th>}<th className={thClass}>Thao tác</th></tr></thead><tbody>{rows.map(row=><tr key={row.id}><td className={tdClass}>{row.name}</td>{status&&<td className={tdClass}>{labels[row.category]}</td>}<td className={tdClass}><Btn variant="subtle" disabled={blocked||!status&&row.name.trim().toLowerCase()==='task'} title={!status&&row.name.trim().toLowerCase()==='task'?'Task là loại mặc định của hệ thống':undefined} onClick={()=>{write.clearError();setDraft(row);}}>Sửa</Btn><Btn variant="subtle" disabled={blocked||!status&&row.name.trim().toLowerCase()==='task'} onClick={()=>{write.clearError();setRemoving(row);}}>Xóa</Btn></td></tr>)}</tbody></table>{!rows.length&&!data.isError&&<p className="py-6 text-sm">Chưa có danh mục.</p>}</div>}
     {draft&&<Modal open title={(draft.id?'Sửa ':'Thêm ')+title.toLowerCase()} description="Cấu hình dùng chung cho mọi dự án." onOpenChange={open=>{if(!open)close();}} footer={<><Btn disabled={write.busy} onClick={close}>Hủy</Btn><Btn type="submit" form="catalog-form" variant="primary" disabled={blocked||!draft.name.trim()}>Lưu</Btn></>}>
       <form id="catalog-form" className="space-y-4" onSubmit={event=>{event.preventDefault();if(blocked)return;void write.run(base+(draft.id?'/'+draft.id:''),{method:draft.id?'PUT':'POST',body:JSON.stringify(status?{statusName:draft.name,statusCategory:draft.category}:{typeName:draft.name})},()=>{setDraft(null);});}}>
         <ReadError error={gate.error||data.error} retry={()=>{void gate.refetch();void data.refetch();}}/>{write.error&&<InlineAlert tone="error">{write.error}</InlineAlert>}
@@ -54,7 +54,7 @@ export function CatalogScreen({kind}:{kind:'types'|'statuses'}){
 
 /** Project lấy từ route đã qua gate; PM sửa cạnh riêng, admin sửa bộ mẫu cho dự án mới. Không tự chuyển issue. */
 export function WorkflowScreen({projectId}:{projectId?:number}){
-  const rules=useConfiguration('rules',projectId),statuses=useConfiguration('statuses'),gate=useConfigurationGate(),project=useConnectedProject(projectId??null),write=useConfigurationWrite(projectId,'workflow');
+  const rules=useConfiguration('rules',projectId),statuses=useConfiguration('statuses'),gate=useConfigurationGate(),project=useConnectedProject(projectId??null),write=useConfigurationWrite(projectId);
   const context=projectId===undefined?gate.data:project.data?.context,scopeError=projectId===undefined?gate.error:project.error;
   const canEdit=!!context&&(context.systemAdmin||projectId!==undefined&&context.projectPermissions.includes('MANAGE_WORKFLOW'));
   const base=projectId===undefined?'workflows/rules':`projects/${projectId}/workflows/rules`;
@@ -76,30 +76,6 @@ export function WorkflowScreen({projectId}:{projectId?:number}){
       </form></Modal>}
     {removing&&<Modal open title="Xóa quy tắc chuyển trạng thái" onOpenChange={open=>{if(!open)close();}} footer={<><Btn disabled={write.busy} onClick={close}>Hủy</Btn><Btn variant="danger" disabled={blocked} onClick={()=>void write.run(base+'/'+removing.ruleId,{method:'DELETE'},()=>{setRemoving(null);})}>Xác nhận xóa</Btn></>}>
       <p className="mb-3 text-sm">{removing.fromStatus.statusName} → {removing.toStatus.statusName}. Xóa quy tắc không đổi trạng thái hoặc lịch sử công việc.</p><ReadError error={scopeError||rules.error||statuses.error} retry={()=>{if(projectId===undefined)void gate.refetch();else void project.refetch();void rules.refetch();void statuses.refetch();}}/>{write.error&&<InlineAlert tone="error">{write.error}</InlineAlert>}
-    </Modal>}
-  </div>;
-}
-
-/** Gán/gỡ/default chỉ cập nhật danh sách, không hiện thông báo kết quả. Gán danh mục chung vào project từ URL. Gỡ/default chỉ tác động project này; issue đã tạo giữ nguyên loại cũ. */
-export function ProjectTypeSettings({projectId}:{projectId:number}){
-  const project=useConnectedProject(projectId),types=useConfiguration('types'),assigned=useConfiguration('project-types',projectId),write=useConfigurationWrite(projectId);
-  const [adding,setAdding]=useState(false),[selected,setSelected]=useState(''),[removing,setRemoving]=useState<ProjectType|null>(null);
-  const context=project.data?.context,canEdit=!!context&&(context.systemAdmin||context.projectPermissions.some(p=>p==='UPDATE_PROJECT'||p==='MANAGE_BOARD'));
-  const blocked=!canEdit||project.isError||types.isError||assigned.isError||write.busy||write.uncertain;
-  const available=types.data?.filter(t=>!assigned.data?.some(a=>a.issueTypeId===t.issueTypeId))||[];
-  const close=()=>{if(!write.busy){setAdding(false);setRemoving(null);write.clearError();}};
-  return <div className="space-y-4"><PageHeading level={2} title="Loại công việc của dự án" description="Chọn loại được phép dùng khi tạo công việc và loại mặc định cho lần tạo tiếp theo." actions={canEdit?<Btn variant="primary" disabled={blocked||!available.length} onClick={()=>{write.clearError();setSelected('');setAdding(true);}}>Gán loại công việc</Btn>:undefined}/>
-    {!canEdit&&<InlineAlert>Bạn chỉ được xem cấu hình loại công việc.</InlineAlert>}
-    <ReadError error={types.error} retry={()=>void types.refetch()}/><ReadError error={assigned.error} retry={()=>void assigned.refetch()}/>
-    {!adding&&!removing&&write.error&&<InlineAlert tone="error">{write.error}</InlineAlert>}
-    {assigned.isPending?<p role="status">Đang tải cấu hình…</p>:<Card><table className={tableClass}><thead><tr><th className={thClass}>Loại công việc</th><th className={thClass}>Mặc định</th>{canEdit&&<th className={thClass}>Thao tác</th>}</tr></thead><tbody>{assigned.data?.map(t=><tr key={t.issueTypeId}><td className={tdClass}>{t.issueTypeName}</td><td className={tdClass}>{t.isDefault?<span className="rounded bg-[#dcfff1] px-2 py-1 text-xs font-semibold text-[#216e4e]">Mặc định</span>:<span className="text-xs text-[#44546f]">Loại bổ sung</span>}</td>{canEdit&&<td className={tdClass}>{!t.isDefault&&<Btn variant="subtle" disabled={blocked} onClick={()=>void write.run('projects/'+projectId+'/issue-types/'+t.issueTypeId+'/default',{method:'PUT'},()=>{})}>Đặt mặc định</Btn>}<Btn variant="subtle" className="text-[#c9372c] hover:bg-[#ffebe6]" title={t.isDefault?'Chọn loại mặc định khác trước khi gỡ':undefined} disabled={blocked||t.isDefault} onClick={()=>{write.clearError();setRemoving(t);}}>Gỡ</Btn></td>}</tr>)}</tbody></table>{!assigned.data?.length&&!assigned.isError&&<p className="py-6 text-sm">Chưa gán loại công việc. Gán ít nhất một loại để tạo công việc.</p>}</Card>}
-    {adding&&<Modal open title="Gán loại công việc" onOpenChange={open=>{if(!open)close();}} footer={<><Btn disabled={write.busy} onClick={close}>Hủy</Btn><Btn type="submit" form="assign-type-form" variant="primary" disabled={blocked||!selected}>Gán</Btn></>}>
-      <form id="assign-type-form" className="space-y-4" onSubmit={e=>{e.preventDefault();if(blocked||!selected)return;void write.run('projects/'+projectId+'/issue-types/'+selected,{method:'POST'},()=>{setAdding(false);});}}>
-        <ReadError error={project.error||types.error||assigned.error} retry={()=>{void project.refetch();void types.refetch();void assigned.refetch();}}/>{write.error&&<InlineAlert tone="error">{write.error}</InlineAlert>}
-        <Field label="Loại công việc" required>{p=><SelectField {...p} required value={selected} disabled={write.busy||write.uncertain} onValueChange={nextValue=>setSelected(nextValue)}><option value="">Chọn loại công việc</option>{available.map(t=><option key={t.issueTypeId} value={t.issueTypeId}>{t.typeName}</option>)}</SelectField>}</Field>
-      </form></Modal>}
-    {removing&&<Modal open title="Gỡ loại công việc" onOpenChange={open=>{if(!open)close();}} footer={<><Btn disabled={write.busy} onClick={close}>Hủy</Btn><Btn variant="danger" disabled={blocked} onClick={()=>void write.run('projects/'+projectId+'/issue-types/'+removing.issueTypeId,{method:'DELETE'},()=>{setRemoving(null);})}>Xác nhận gỡ</Btn></>}>
-      <p className="mb-3 text-sm">Gỡ “{removing.issueTypeName}” khỏi dự án? Loại đang có công việc sử dụng không thể gỡ.</p><ReadError error={project.error||types.error||assigned.error} retry={()=>{void project.refetch();void types.refetch();void assigned.refetch();}}/>{write.error&&<InlineAlert tone="error">{write.error}</InlineAlert>}
     </Modal>}
   </div>;
 }

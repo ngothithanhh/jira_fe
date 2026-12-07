@@ -5,14 +5,14 @@ import {backendRoute} from '../src/features/connected/server.ts';
 const q=s=>new URLSearchParams(s),origin='http://localhost:3131';
 const request=(path,method='GET',body,headers={})=>new Request(origin+'/api/backend/'+path,{method,body,headers:{origin,cookie:'jira_access=test-access',...headers}});
 const route=req=>backendRoute(req,new URL(req.url).pathname.split('/api/backend/')[1].split('/'));
-test('configuration routes distinguish global names and project-scoped assignment/default without arbitrary queries',()=>{
-  for(const [path,method,kind] of [['issue-types','POST','type'],['issue-statuses/3','PUT','status'],['workflows/rules','POST','rule'],['projects/2/issue-types/4','POST','assign'],['projects/2/issue-types/4/default','PUT','default'],['projects/2/issue-types/4','DELETE','delete']])assert.equal(configurationRoute(path,method,q('')).kind,kind);
-  assert.equal(configurationRoute('projects/2/issue-types/4','POST',q('isDefault=true')).projectId,2);
-  for(const query of ['actorId=1','isDefault=x','isDefault=true&isDefault=false'])assert.throws(()=>configurationRoute('projects/2/issue-types/4','POST',q(query)));
+test('global catalog writes remain; project assignments/defaults are no longer BFF routes',()=>{
+  for(const [path,method,kind] of [['issue-types','POST','type'],['issue-statuses/3','PUT','status'],['workflows/rules','POST','rule']])assert.equal(configurationRoute(path,method,q('')).kind,kind);
+  for(const [path,method] of [['projects/2/issue-types/4','POST'],['projects/2/issue-types/4/default','PUT'],['projects/2/issue-types/4','DELETE']])assert.equal(configurationRoute(path,method,q('')),null);
+  assert.equal(configurationRoute('projects/2/issue-types','GET',q('')).kind,'read');
   assert.throws(()=>configurationRoute('issue-types','GET',q('projectId=3')));
   assert.throws(()=>configurationRoute('issue-types/2147483648','PUT',q('')));
-  assert.equal(configurationRoute('workflows/rules/3','PUT',q('')),null);
 });
+
 test('names are trimmed and bounded, statuses require real categories, workflow IDs are distinct positive integers',()=>{
   assert.deepEqual(JSON.parse(configurationBody('type',{typeName:' Task '})),{typeName:'Task'});
   assert.deepEqual(JSON.parse(configurationBody('status',{statusName:' Review ',statusCategory:'IN_PROGRESS'})),{statusName:'Review',statusCategory:'IN_PROGRESS'});
@@ -25,7 +25,7 @@ test('project default from Lombok response is normalized for settings and issue 
 });
 test('BFF rejects CSRF, injected bodies and unknown fields before any upstream request',async t=>{
   const mock=t.mock.method(globalThis,'fetch',async()=>assert.fail('Unexpected upstream'));
-  for(const [path,method,body,status,headers] of [['issue-types','POST','{"typeName":"x"}',403,{origin:'https://evil.invalid'}],['workflows/rules','POST','{"fromStatusId":1,"toStatusId":1}',400],['issue-statuses','POST','{"statusName":"x","statusCategory":"DONE","actorId":7}',400],['projects/2/issue-types/4','POST','{"isDefault":true}',400],['issue-types','GET',undefined,401,{cookie:''}]]){
+  for(const [path,method,body,status,headers] of [['issue-types','POST','{"typeName":"x"}',403,{origin:'https://evil.invalid'}],['workflows/rules','POST','{"fromStatusId":1,"toStatusId":1}',400],['issue-statuses','POST','{"statusName":"x","statusCategory":"DONE","actorId":7}',400],['issue-types','GET',undefined,401,{cookie:''}]]){
     assert.equal((await route(request(path,method,body,headers))).status,status);
   }assert.equal(mock.mock.callCount(),0);
 });
@@ -37,9 +37,9 @@ test('BFF preserves workflow201, deletion204 and project query and never retries
     return new Response(null,{status:204});
   });
   assert.equal((await route(request('workflows/rules','POST','{"fromStatusId":1,"toStatusId":2}'))).status,201);
-  assert.equal((await route(request('projects/2/issue-types/4?isDefault=true','POST'))).status,204);
+
   assert.equal((await route(request('issue-types/4','DELETE'))).status,204);
-  assert.equal(mock.mock.callCount(),3);
+  assert.equal(mock.mock.callCount(),2);
 });
 test('configuration conflict is409, server failure remains503, neither clears cookies',async t=>{
   let status=409;const mock=t.mock.method(globalThis,'fetch',async()=>Response.json({message:'private SQL'},{status}));
@@ -63,7 +63,7 @@ async function configurationHarness(run,{status=204,switchAfterWrite=false,activ
   Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:()=>null}});
   globalThis.fetch=async(url,init)=>{if(url.endsWith('/auth/me'))return Response.json({user:{id:identity}});writes++;if(switchAfterWrite)identity=9;return status>=400?Response.json({message:'rejected'},{status}):new Response(null,{status});};
   const qc=new QueryClient({defaultOptions:{queries:{retry:false,gcTime:Infinity}}}),key=['connected','project',8,2];
-  const context=()=>({user:{userId:identity},systemAdmin:false,projectPermissions:['VIEW_PROJECT','MANAGE_BOARD']});
+  const context=()=>({user:{userId:identity},systemAdmin:false,projectPermissions:['VIEW_PROJECT','MANAGE_WORKFLOW']});
   qc.setQueryData(['connected','session'],{user:{userId:8}});qc.setQueryData(key,{context:context()});
   const observer=new QueryObserver(qc,{queryKey:key,staleTime:Infinity,queryFn:async()=>{reads++;if(activeError)throw new Error('active refetch failed');return {context:context()};}});
   const unsubscribe=observer.subscribe(()=>{});
@@ -83,7 +83,7 @@ async function configurationHarness(run,{status=204,switchAfterWrite=false,activ
 test('configuration error completion never refetches old actor caches after cookie changes',async()=>{
   await configurationHarness(async h=>{
     let release;const held=client.withSessionLock(()=>new Promise(resolve=>{release=resolve;}));await Promise.resolve();
-    const pending=h.hook.run('projects/2/issue-types/4/default',{method:'PUT'},()=>assert.fail('cannot complete under actor9'));
+    const pending=h.hook.run('projects/2/workflows/rules/4',{method:'DELETE'},()=>assert.fail('cannot complete under actor9'));
     h.switchActor(9);release();await held;await pending;
     assert.equal(h.writes(),0);assert.equal(h.reads(),0);assert.equal(h.qc.getQueryData(h.key).context.user.userId,8);assert.equal(h.state[2],true);
     assert.equal(h.qc.getQueryState(h.key).isInvalidated,true);
@@ -92,7 +92,7 @@ test('configuration error completion never refetches old actor caches after cook
 test('inactive historical query error cannot lock a configuration save whose active refresh succeeded',async()=>{
   await configurationHarness(async h=>{
     await h.qc.fetchQuery({queryKey:['connected','issue',8,2,404],queryFn:async()=>{throw new Error('old missing issue');}}).catch(()=>{});
-    let completed=0;await h.hook.run('projects/2/issue-types/4/default',{method:'PUT'},()=>completed++);
+    let completed=0;await h.hook.run('projects/2/workflows/rules/4',{method:'DELETE'},()=>completed++);
     assert.equal(h.writes(),1);assert.equal(h.reads(),1);assert.equal(completed,1);assert.equal(h.state[2],false);
     assert.equal(h.qc.getQueryState(['connected','issue',8,2,404]).status,'error');
   });
@@ -101,14 +101,14 @@ test('inactive historical query error cannot lock a configuration save whose act
 
 test('403/409 response under replacement cookie only marks old actor cache stale',async()=>{
  for(const status of [403,409])await configurationHarness(async h=>{
-  await h.hook.run('projects/2/issue-types/4/default',{method:'PUT'},()=>assert.fail('cannot complete under actor9'));
+  await h.hook.run('projects/2/workflows/rules/4',{method:'DELETE'},()=>assert.fail('cannot complete under actor9'));
   assert.equal(h.writes(),1);assert.equal(h.reads(),0);assert.equal(h.qc.getQueryData(h.key).context.user.userId,8);assert.equal(h.state[2],true);
  },{status,switchAfterWrite:true});
 });
 
 test('active refetch error after commit requires reload and does not complete the form',async()=>{
  await configurationHarness(async h=>{
-  await h.hook.run('projects/2/issue-types/4/default',{method:'PUT'},()=>assert.fail('active read failed'));
+  await h.hook.run('projects/2/workflows/rules/4',{method:'DELETE'},()=>assert.fail('active read failed'));
   assert.equal(h.writes(),1);assert.equal(h.reads(),1);assert.equal(h.state[2],true);
  },{activeError:true});
 });

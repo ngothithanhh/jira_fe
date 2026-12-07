@@ -13,7 +13,7 @@ import { Btn, Card, Field, TextInput, TabBar, FONT, InlineAlert, StateView } fro
 import { ProjectFields, ProjectsListView, type ProjectDraft, type ProjectListItem } from '@/components/project-ui/project-views';
 import { completeConnectedMutation, connectedMutation, ConnectedError } from '../client';
 import { useSession } from '../session';
-import {ProjectTypeSettings,WorkflowScreen} from '../configuration/screens';
+import {WorkflowScreen} from '../configuration/screens';
 import { CreateConnectedProject, DeleteConnectedProject } from './dialogs';
 import { projectErrors, projectIdFromRoute, projectItem, projectPayload, type ProjectDto } from './model';
 import { useConnectedProject, useProjectMutationScope, useProjects, useRefreshProjects } from './queries';
@@ -87,12 +87,12 @@ export function ConnectedProjectOverview() {
   </div>;
 }
 
-/** Settings nhận project từ query; key gắn form để đổi project không đem bản nháp project trước sang trang mới. */
+/** Settings chỉ còn thông tin/workflow; loại dùng danh mục chung nên bỏ hẳn tab gán/default. Key giữ bản nháp đúng project. */
 export function ConnectedProjectSettings() {
   const params = useParams<{ projectId: string }>();
   const { data } = useConnectedProject(projectIdFromRoute(params.projectId));
-  const [tab,setTab]=useState<'info'|'types'|'workflow'>('info');
-  return data ? <div className="max-w-6xl space-y-5"><PageHeading title="Cài đặt dự án" description="Thông tin, loại công việc và quy tắc của dự án."/><TabBar label="Cài đặt dự án" tabs={[{value:'info',label:'Thông tin'},{value:'types',label:'Loại công việc'},{value:'workflow',label:'Quy tắc trạng thái'}]} value={tab} onChange={setTab}/><div hidden={tab!=='info'}><ProjectSettingsForm key={data.project.projectId} project={data.project} canEdit={data.context.projectPermissions.includes('UPDATE_PROJECT')} canDelete={data.context.projectPermissions.includes('DELETE_PROJECT')} /></div>{tab==='types'&&<ProjectTypeSettings projectId={data.project.projectId}/ >}{tab==='workflow'&&<WorkflowScreen key={data.project.projectId} projectId={data.project.projectId}/>}</div> : null;
+  const [tab,setTab]=useState<'info'|'workflow'>('info');
+  return data ? <div className="max-w-6xl space-y-5"><PageHeading title="Cài đặt dự án" description="Thông tin và quy tắc trạng thái của dự án."/><TabBar label="Cài đặt dự án" tabs={[{value:'info',label:'Thông tin'},{value:'workflow',label:'Quy tắc trạng thái'}]} value={tab} onChange={setTab}/><div hidden={tab!=='info'}><ProjectSettingsForm key={data.project.projectId} project={data.project} canEdit={data.context.projectPermissions.includes('UPDATE_PROJECT')} canDelete={data.context.projectPermissions.includes('DELETE_PROJECT')} /></div>{tab==='workflow'&&<WorkflowScreen key={data.project.projectId} projectId={data.project.projectId}/>}</div> : null;
 }
 
 /** Form thông tin dùng fields đã duyệt; chỉ tên/mô tả được ghi, lead/key giữ read-only theo API thật. */

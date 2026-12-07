@@ -1,8 +1,8 @@
-export type ConfigurationAction={kind:'read'|'type'|'status'|'rule'|'assign'|'default'|'delete';write:boolean;projectId?:number;suffix:string};
+export type ConfigurationAction={kind:'read'|'type'|'status'|'rule'|'delete';write:boolean;projectId?:number;suffix:string};
 const id=(value:unknown):value is number=>typeof value==='number'&&Number.isInteger(value)&&value>0&&value<=2147483647;
 export const categories=['TO_DO','IN_PROGRESS','DONE'] as const;
 
-/** Chỉ mở catalog toàn cục và project_issue_types. Quyền admin khác quyền cấu hình một project, BE vẫn kiểm từng request. */
+/** Danh mục chung chỉ ghi ở admin; project chỉ đọc loại và quản lý workflow riêng, không còn API ghi gán/default. */
 export function configurationRoute(path:string,method:string,q:URLSearchParams):ConfigurationAction|null{
   let kind:ConfigurationAction['kind']|undefined;
   const item=/^(issue-types|issue-statuses)\/([1-9]\d*)$/.exec(path),project=/^projects\/([1-9]\d*)\/issue-types(?:\/([1-9]\d*)(\/default)?)?$/.exec(path);
@@ -12,15 +12,14 @@ export function configurationRoute(path:string,method:string,q:URLSearchParams):
   if(method==='POST'&&path==='issue-types'||method==='PUT'&&item?.[1]==='issue-types')kind='type';
   if(method==='POST'&&path==='issue-statuses'||method==='PUT'&&item?.[1]==='issue-statuses')kind='status';
   if(method==='POST'&&path==='workflows/rules')kind='rule';
-  if(method==='DELETE'&&(item||/^workflows\/rules\/[1-9]\d*$/.test(path)||project?.[2]&&!project[3]))kind='delete';
-  if(project?.[2]&&!project[3]&&method==='POST')kind='assign';
-  if(project?.[2]&&project[3]&&method==='PUT')kind='default';
+  if(method==='DELETE'&&(item||/^workflows\/rules\/[1-9]\d*$/.test(path)))kind='delete';
   if(workflow&&!workflow[2]&&method==='GET')kind='read';
   if(workflow&&!workflow[2]&&method==='POST')kind='rule';
   if(workflow?.[2]&&method==='DELETE')kind='delete';
+  if(project?.[2])return null;
   if(!kind)return null;
   if(path.split('/').some(v=>/^\d+$/.test(v)&&!id(Number(v))))throw new Error('ID cấu hình không hợp lệ.');
-  if(q.size&&(kind!=='assign'||q.size!==1||q.getAll('isDefault').length!==1||!['true','false'].includes(q.get('isDefault')||'')))throw new Error('Tham số cấu hình không hợp lệ.');
+  if(q.size)throw new Error('Tham số cấu hình không hợp lệ.');
   return {kind,write:kind!=='read',...(project||workflow?{projectId:Number((project||workflow)![1])}:{}),suffix:q.size?'?'+q.toString():''};
 }
 

@@ -37,7 +37,7 @@ function ParentPicker({ projectId, value, onChange, disabled }: { projectId: num
     onValueChange={onChange} disabled={disabled} special={[{value:'',label:'Không có'}]}/>}</Field>;
 }
 
-/** Tạo một issue trong project đã qua gate; reporter/status/mã do backend cấp trong transaction hiện có. */
+/** Tạo issue từ danh mục chung trong project đã qua gate; chọn sẵn Task, giữ loại người dùng chọn khi refetch. Reporter/status/mã do BE cấp. */
 export function CreateIssue({ projectId, onClose, blocked = false }: { projectId: number; onClose: () => void; blocked?: boolean }) {
   const refs = useIssueReferences(projectId);
   const { permitted } = useIssueContext(projectId);
@@ -59,7 +59,7 @@ export function CreateIssue({ projectId, onClose, blocked = false }: { projectId
       {blocked && <InlineAlert tone="warning">Chưa thể tạo công việc từ Backlog. Kiểm tra lại dữ liệu Backlog.</InlineAlert>}
       {write.error && <InlineAlert tone="error">{write.error}</InlineAlert>}
       {refs.isError && <InlineAlert tone="error">{refs.error.message}<Btn onClick={() => void refs.refetch()}>Thử lại</Btn></InlineAlert>}
-      {refs.data && !refs.data.types.length && <InlineAlert tone="warning">Dự án chưa có loại công việc. Hãy cấu hình trước khi tạo.</InlineAlert>}
+      {refs.data && !refs.data.types.length && <InlineAlert tone="warning">Danh mục chưa có loại công việc. Liên hệ quản trị viên hệ thống.</InlineAlert>}
       <Field label="Loại công việc" required>{(p) => <SelectField {...p} required value={typeId} disabled={write.busy || !canCreate} onValueChange={nextValue=>setType(nextValue)}>{refs.data?.types.map((t) => <option key={t.issueTypeId} value={t.issueTypeId}>{t.issueTypeName}</option>)}</SelectField>}</Field>
       <IssueFields draft={draft} change={setDraft} disabled={write.busy || !canCreate} />
       <ParentPicker projectId={projectId} value={parent} onChange={setParent} disabled={write.busy || !canCreate} />

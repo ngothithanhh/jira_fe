@@ -42,7 +42,6 @@ async function setup(){
     const epicType=allTypes.find((type)=>type.typeName.toLowerCase()==='epic')
       ||ok(await request(page,'issue-types','POST',{typeName:'Epic'}));
     if(!types.some((type)=>type.issueTypeId===epicType.issueTypeId)){
-      ok(await request(page,`projects/${shop.id}/issue-types/${epicType.issueTypeId}`,'POST'));
     }
     const epic=ok(await request(page,'issues','POST',{projectId:shop.id,issueTypeId:epicType.issueTypeId,summary:tag+' Epic',priority:'MEDIUM'}));
     for(let n=1;n<=3;n++)created.push(ok(await request(page,'issues','POST',{projectId:shop.id,issueTypeId:types[0].issueTypeId,
