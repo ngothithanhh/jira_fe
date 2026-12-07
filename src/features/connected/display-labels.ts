@@ -1,9 +1,14 @@
 const roleNames:Record<string,string>={SYSTEM_ADMIN:'Quản trị viên hệ thống',PROJECT_MANAGER:'Quản lý dự án',SCRUM_MASTER:'Điều phối Scrum',PRODUCT_OWNER:'Chủ sản phẩm',DEVELOPER:'Lập trình viên',TESTER:'Kiểm thử viên',VIEWER:'Người xem'};
 const priorities:Record<string,string>={HIGHEST:'Cao nhất',HIGH:'Cao',MEDIUM:'Trung bình',LOW:'Thấp',LOWEST:'Thấp nhất'};
 const actions:Record<string,string>={CREATE_ISSUE:'tạo công việc',UPDATE_ISSUE:'cập nhật công việc',DELETE_ISSUE:'xóa công việc',CHANGE_STATUS:'chuyển trạng thái',ASSIGN_ISSUE:'đổi người phụ trách',MOVE_BOARD_ISSUE:'di chuyển công việc trên bảng',MOVE_SPRINT_ISSUE:'chuyển công việc giữa sprint',CREATE_PROJECT:'tạo dự án',UPDATE_PROJECT:'cập nhật dự án',CREATE_SPRINT:'tạo sprint',START_SPRINT:'bắt đầu sprint',COMPLETE_SPRINT:'hoàn tất sprint',ADD_COMMENT:'thêm bình luận',CREATE_COMMENT:'thêm bình luận',UPLOAD_ATTACHMENT:'tải lên tệp đính kèm'};
+/** Các mã đang được BE ghi audit được dịch để lọc đầy đủ; mã mới vẫn có ô tra cứu nâng cao. */
+Object.assign(actions,{"ADD_SPRINT_ISSUE":"thêm công việc vào sprint","REMOVE_SPRINT_ISSUE":"đưa công việc khỏi sprint","CHANGE_PASSWORD":"đổi mật khẩu","CREATE_BOARD":"tạo bảng Scrum","CREATE_COLUMN":"tạo cột","CREATE_ROLE":"tạo vai trò","DELETE":"xóa đối tượng","DELETE_ATTACHMENT":"xóa tệp đính kèm","DELETE_BOARD":"xóa bảng Scrum","DELETE_COLUMN":"xóa cột","DELETE_COMMENT":"xóa bình luận","DELETE_ROLE":"xóa vai trò","DELETE_SPRINT":"xóa sprint","DELETE_USER":"xóa người dùng","ENABLE_USER":"mở khóa tài khoản","DISABLE_USER":"khóa tài khoản","GRANT_ROLE":"gán vai trò","GRANT_ROLE_PERMISSION":"cấp quyền cho vai trò","MAP_COLUMN_STATUS":"gán trạng thái vào cột","ORDER_BOARD_COLUMNS":"sắp xếp cột","ORDER_PRODUCT_BACKLOG":"sắp xếp product backlog","ORDER_SPRINT_BACKLOG":"sắp xếp sprint backlog","REMOVE_MEMBER":"gỡ thành viên","REVOKE_ROLE":"thu hồi vai trò","REVOKE_ROLE_PERMISSION":"thu hồi quyền","SET_ROLE_PERMISSIONS":"cập nhật quyền của vai trò","UNMAP_COLUMN_STATUS":"gỡ trạng thái khỏi cột","UPDATE_BOARD":"cập nhật bảng Scrum","UPDATE_COLUMN":"cập nhật cột","UPDATE_COMMENT":"sửa bình luận","UPDATE_MEMBER_ROLE":"đổi vai trò thành viên","UPDATE_PROFILE":"cập nhật hồ sơ","UPDATE_ROLE":"cập nhật vai trò","UPDATE_SPRINT":"cập nhật sprint"});
 /** Chỉ dịch mã hệ thống đã biết; tên role do quản trị viên đặt không bị sửa hoặc gửi ngược thành nhãn tiếng Việt. */
 export const roleLabel=(code:string)=>roleNames[code]??code;
 /** Nhãn ưu tiên dành cho hiển thị; giá trị form và payload luôn là enum gốc. */
 export const priorityLabel=(code:string|null|undefined)=>code?priorities[code]??code:'Chưa xác định';
 /** Không đoán nghiệp vụ của mã mới; màn chi tiết vẫn có thể trình bày mã gốc để tra cứu. */
 export const actionLabel=(code:string)=>actions[code]??'thực hiện thao tác khác';
+
+/** Mã gốc cho bộ lọc audit; label chỉ để đọc, không gửi ngược vào query. */
+export const knownAuditActions=Object.keys(actions);

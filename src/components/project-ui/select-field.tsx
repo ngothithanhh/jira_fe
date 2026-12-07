@@ -26,6 +26,9 @@ export function SelectField({value,defaultValue,onValueChange,children,className
   const [local,setLocal]=useState(String(defaultValue??'')),[invalid,setInvalid]=useState(false),trigger=useRef<HTMLButtonElement>(null),options=optionsFrom(children);
   const current=String(value??local),empty=options.find(option=>option.value==='');
   return <><Select value={current} disabled={disabled} onValueChange={selected=>{
+    // Native select nội bộ của Radix có thể phát chuỗi rỗng khi danh sách option đổi.
+    // Người dùng xóa lựa chọn qua item sentinel; bỏ event rỗng này để không ghi đè bộ lọc vừa nhập.
+    if(selected==='')return;
     const actual=selected===EMPTY?'':selected;setLocal(actual);setInvalid(false);onValueChange?.(actual);
   }}>
     <SelectTrigger ref={trigger} id={id} {...aria} aria-required={required} aria-invalid={invalid||aria['aria-invalid']} title={title} autoFocus={autoFocus} className={cn('h-9 min-w-0 rounded border-2 border-[#dcdfe4] bg-white px-2 text-sm text-[#172b4d] shadow-none focus:ring-[#0052cc]',className)}>
