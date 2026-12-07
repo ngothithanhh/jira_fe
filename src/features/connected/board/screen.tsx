@@ -1,4 +1,5 @@
 'use client';
+import {BoardLanes} from './lanes';
 import {PriorityBadge} from '../display-badges';
 import {SelectField} from '@/components/project-ui/select-field';
 import {ProjectPageHeader as PageHeading} from '../projects/page-header';
@@ -7,7 +8,7 @@ import {useParams,usePathname,useRouter,useSearchParams} from 'next/navigation';
 import {useQueryClient} from '@tanstack/react-query';
 import {DragDropContext,Draggable,Droppable,type DropResult} from '@hello-pangea/dnd';
 import {AlertTriangle,ChevronDown,MoreHorizontal,Plus,RefreshCw,Settings2} from 'lucide-react';
-import {Avatar,Btn,EmptyState,Field,InlineAlert,LinkBtn,Modal,PointsBadge,TextInput} from '@/components/project-ui/kit';
+import {Avatar,Btn,EmptyState,Field,InlineAlert,LinkBtn,Modal,PointsBadge,TypeIcon,TextInput} from '@/components/project-ui/kit';
 import {DropdownMenu,DropdownMenuContent,DropdownMenuItem,DropdownMenuTrigger} from '@/components/ui/dropdown-menu';
 import {completeConnectedMutation,connectedRequest} from '../client';
 import {projectIdFromRoute} from '../projects/model';
@@ -38,14 +39,14 @@ function ProjectBoard({projectId}:{projectId:number}){
   const invalidBoard=params.has('boardId')&&!board;const invalidSprint=params.has('sprintId')&&!sprints.some((s)=>s.sprintId===sprintId);
   if(!catalog.data)return catalog.error?<InlineAlert tone="error">{catalog.error.message}<Btn onClick={()=>void catalog.refetch()}>Thử lại</Btn></InlineAlert>:<p role="status">Đang tải board…</p>;
   return <>
-    <PageHeading title={board?.boardName||'Scrum board'} description={context.project.data?.project.projectName} actions={<><Btn disabled={catalog.isFetching} onClick={()=>void catalog.refetch()}><RefreshCw/>Tải lại danh sách</Btn>{context.permitted('MANAGE_BOARD')&&<><Btn onClick={()=>setCreating(true)}><Plus/>Tạo board</Btn>{board&&<Btn onClick={()=>setConfig(board)}><Settings2/>Cấu hình board</Btn>}</>}</>}/>
+    <PageHeading title="Bảng Scrum" description={context.project.data?.project.projectName} actions={<>{(!board||invalidBoard||invalidSprint)&&<Btn disabled={catalog.isFetching} onClick={()=>void catalog.refetch()}><RefreshCw/>Tải lại</Btn>}{context.permitted('MANAGE_BOARD')&&<><Btn onClick={()=>setCreating(true)}><Plus/>Tạo board</Btn>{board&&<Btn onClick={()=>setConfig(board)}><Settings2/>Cấu hình board</Btn>}</>}</>}/>
     {catalog.error&&<InlineAlert tone="error">{catalog.error.message} Dữ liệu đang hiển thị là lần tải trước.</InlineAlert>}
     <div className="mb-4 flex flex-wrap gap-2">
       <ConnectedEntityPicker className="w-full sm:w-72" kind="boards" projectId={projectId} label="Chọn board" value={String(boardId??'')} selectedLabel={board?.boardName} onValueChange={id=>change('boardId',id)}/>
       <ConnectedEntityPicker className="w-full sm:w-80" kind="sprints" state="STARTED" projectId={projectId} label="Chọn sprint" value={String(sprintId??'')} selectedLabel={sprints.find(s=>s.sprintId===sprintId)?.sprintName} onValueChange={id=>change('sprintId',id)}/>
     </div>
     {invalidBoard||invalidSprint?<InlineAlert tone="error">Board/sprint không tồn tại trong dự án hoặc chưa được bắt đầu. <LinkBtn href={pathname}>Mở board mặc định</LinkBtn></InlineAlert>
-      :board?<SelectedBoard key={`${board.boardId}:${sprintId}`} projectId={projectId} boardId={board.boardId} sprintId={sprintId} catalogFailed={!!catalog.error}/>
+      :board?<SelectedBoard key={`${board.boardId}:${sprintId}`} projectId={projectId} boardId={board.boardId} sprintId={sprintId} catalogFailed={!!catalog.error} reloadCatalog={()=>void catalog.refetch()}/>
       :<EmptyState title="Dự án chưa có Scrum board" description="Tạo board rồi ánh xạ trạng thái vào các cột để theo dõi sprint."/>}
     {creating&&<CreateBoard projectId={projectId} blocked={!!catalog.error} onClose={()=>setCreating(false)} onCreated={(b)=>{setCreating(false);change('boardId',String(b.boardId));setConfig(b);}}/>}
     {config&&<ConfigurationLoader key={config.boardId} projectId={projectId} snapshot={config} selected={config.boardId===boardId} onClose={()=>setConfig(null)} onDeleted={()=>{setConfig(null);change('boardId',null);}}/>}
@@ -80,7 +81,7 @@ function EpicBadge({ epic, onOpen }: { epic: IssueDto | undefined; onOpen: (issu
 }
 
 /** Board giữ toàn project để tính rank/WIP; chỉ card thuộc sprint đang chọn mới xuất hiện trong các cột. */
-function SelectedBoard({projectId,boardId,sprintId,catalogFailed}:{projectId:number;boardId:number;sprintId:number|null;catalogFailed:boolean}){
+function SelectedBoard({projectId,boardId,sprintId,catalogFailed,reloadCatalog}:{projectId:number;boardId:number;sprintId:number|null;catalogFailed:boolean;reloadCatalog:()=>void}){
   const query=useConnectedBoardData(projectId,boardId,sprintId);const refs=useIssueReferences(projectId);const context=useIssueContext(projectId);
   const write=useIssueWrite(projectId);const client=useQueryClient();const capture=useProjectMutationScope();
   const [filter,setFilter]=useState(emptyFilter);const [pending,setPending]=useState<Pending|null>(null);const [selected,setSelected]=useState<number|null>(null);const [localError,setLocalError]=useState('');const [checking,setChecking]=useState(false);const checkingRef=useRef(false);
@@ -167,7 +168,7 @@ function SelectedBoard({projectId,boardId,sprintId,catalogFailed}:{projectId:num
     <div className="mb-4 flex flex-wrap gap-2"><TextInput className="w-full sm:w-60" aria-label="Tìm trên board" placeholder="Tìm mã hoặc tên công việc" value={filter.keyword} maxLength={200} onChange={(e)=>setFilter({...filter,keyword:e.target.value})}/>
       <ConnectedEntityPicker className="w-full sm:w-64" kind="members" projectId={projectId} label="Lọc người phụ trách trên board" value={filter.assignee} onValueChange={id=>setFilter({...filter,assignee:id})} special={[{value:'',label:'Mọi người phụ trách'},{value:'none',label:'Chưa phân công'}]}/>
       <SelectField className="w-auto" aria-label="Lọc loại trên board" value={filter.typeId} onValueChange={nextValue=>setFilter({...filter,typeId:nextValue})}><option value="">Mọi loại</option>{refs.data?.types.filter((t)=>!isEpicType(t.issueTypeName)).map((t)=><option key={t.issueTypeId} value={t.issueTypeId}>{t.issueTypeName}</option>)}</SelectField>
-      {view.filtered&&<Btn variant="link" onClick={()=>setFilter(emptyFilter)}>Xóa bộ lọc</Btn>}<Btn className="ml-auto" disabled={busy||query.isFetching} onClick={()=>{void query.refetch();void refs.refetch();}}><RefreshCw/>Tải lại board</Btn>
+      {view.filtered&&<Btn variant="link" onClick={()=>setFilter(emptyFilter)}>Xóa bộ lọc</Btn>}<Btn className="ml-auto" disabled={busy||query.isFetching} onClick={()=>{void query.refetch();void refs.refetch();reloadCatalog();}}><RefreshCw/>Tải lại</Btn>
     </div>
     {(query.error||refs.error)&&<InlineAlert tone="error">{query.error?.message||refs.error?.message} Bản đã tải được giữ lại; tải lại thành công trước khi ghi tiếp.</InlineAlert>}
     {(write.error||localError)&&<div className="mb-3"><InlineAlert tone="error">{write.error||localError}</InlineAlert></div>}
@@ -175,21 +176,23 @@ function SelectedBoard({projectId,boardId,sprintId,catalogFailed}:{projectId:num
       {data.sprint.state==='CLOSED'&&<div className="mb-3"><InlineAlert>Đang xem sprint đã đóng. Board chỉ đọc; trạng thái là trạng thái hiện tại của công việc, không phải snapshot lúc đóng.</InlineAlert></div>}
       {view.filtered&&<div className="mb-3"><InlineAlert>Đang lọc: kéo thả bị tắt. Dùng menu Chuyển tới hoặc xóa bộ lọc.</InlineAlert></div>}
       {!data.board.columns.length&&<EmptyState title="Board chưa có cột" description="Thêm cột trong Cấu hình board."/>}
-      <DragDropContext onDragEnd={dragEnd}><div className="flex max-w-full gap-3 overflow-x-auto pb-4" aria-label="Các cột Scrum board">
-        {view.columns.map((col)=><section key={col.column.columnId} aria-label={`Cột ${col.column.columnName}`} className="flex w-[272px] shrink-0 flex-col rounded-[3px] bg-[#f4f5f7]">
-          <header className="flex items-center gap-2 px-3 pt-3 text-xs"><h2 className="truncate font-semibold uppercase text-[#5e6c84]">{col.column.columnName}</h2><span>{view.filtered?`${col.shown.length}/${col.cards.length}`:col.cards.length}</span>{col.column.wipLimit>0&&<span title="WIP tính trên toàn project, kể cả issue ngoài sprint đang xem" className={`ml-auto rounded px-1 ${col.full?'bg-red-100 text-red-700':'bg-[#dfe1e6]'}`}>{col.full&&<AlertTriangle className="mr-1 inline size-3"/>}WIP {col.load}/{col.column.wipLimit}</span>}</header>
-          <p className="px-3 pb-2 pt-1 text-[11px] text-[#6b778c]">{col.column.mappedStatusIds.map((id)=>refs.data?.statuses.find((s)=>s.statusId===id)?.statusName||`Status ${id}`).join(' · ')||'Chưa ánh xạ trạng thái'}</p>
-          <Droppable droppableId={String(col.column.columnId)} isDropDisabled={dragDisabled}>{(drop)=><div ref={drop.innerRef} {...drop.droppableProps} className="flex min-h-[150px] flex-1 flex-col gap-2 px-2 pb-2">
-            {col.shown.map((card,index)=><Draggable key={card.issue.issueId} draggableId={String(card.issue.issueId)} index={index} isDragDisabled={dragDisabled||card.version===null}>{(drag,snapshot)=><article ref={drag.innerRef} {...drag.draggableProps} {...drag.dragHandleProps} aria-label={`Card ${card.issue.issueKey}`} className={`rounded-[3px] bg-white p-3 text-[13px] shadow-sm focus-visible:outline-blue-500 ${snapshot.isDragging?'ring-2 ring-blue-300':''}`}>
+      {/* Chỉ đổi vùng cuộn; droppable/issue ID, vị trí và kiểm workflow vẫn dùng luồng cũ. */}
+      <DragDropContext onDragEnd={dragEnd}><BoardLanes count={view.columns.length}>
+        {view.columns.map((col)=><section key={col.column.columnId} aria-label={`Cột ${col.column.columnName}`} className="board-lane flex min-w-0 flex-col rounded-md border border-[#dcdfe4] bg-[#f1f2f4]">
+          <header className="sticky top-0 z-10 flex shrink-0 flex-wrap items-center gap-2 rounded-t-md border-b border-[#dcdfe4] bg-[#f1f2f4] px-3 py-3 text-xs"><h2 className="min-w-0 flex-1 font-semibold text-[#44546f]" title={col.column.mappedStatusIds.map(id=>refs.data?.statuses.find(status=>status.statusId===id)?.statusName).filter(Boolean).join(' · ')}>{col.column.columnName}</h2><span aria-label={`${col.shown.length} công việc`}>{view.filtered?`${col.shown.length}/${col.cards.length}`:col.cards.length}</span>{col.column.wipLimit>0?<span title="Giới hạn công việc đang xử lý tính trên toàn dự án" className={`rounded px-1.5 py-0.5 ${col.full?'bg-red-100 text-red-800':'bg-white text-[#44546f]'}`}>{col.full&&<AlertTriangle className="mr-1 inline size-3"/>}WIP {col.load}/{col.column.wipLimit}</span>:<span className="text-[#44546f]">Không giới hạn</span>}</header>
+
+          <Droppable droppableId={String(col.column.columnId)} isDropDisabled={dragDisabled}>{(drop)=><div ref={drop.innerRef} {...drop.droppableProps} className="flex min-h-[150px] flex-col gap-2 p-2 [flex:1_0_auto]">
+            {col.shown.map((card,index)=><Draggable key={card.issue.issueId} draggableId={String(card.issue.issueId)} index={index} isDragDisabled={dragDisabled||card.version===null}>{(drag,snapshot)=><article ref={drag.innerRef} {...drag.draggableProps} {...drag.dragHandleProps} aria-label={`Card ${card.issue.issueKey}`} className={`rounded-md border border-[#dcdfe4] bg-white p-3 text-sm shadow-sm focus-visible:outline-blue-500 ${snapshot.isDragging?'ring-2 ring-blue-300':''}`}>
               <div className="flex items-start gap-1"><button className="min-w-0 flex-1 break-words text-left leading-5 hover:text-[#0052cc]" onClick={()=>setSelected(card.issue.issueId)}>{card.issue.summary}</button>
                 {editable&&<DropdownMenu><DropdownMenuTrigger asChild><Btn size="icon" variant="subtle" disabled={busy} className="size-6" aria-label={`Thao tác ${card.issue.issueKey}`}><MoreHorizontal/></Btn></DropdownMenuTrigger><DropdownMenuContent><DropdownMenuItem onSelect={()=>setSelected(card.issue.issueId)}>Xem chi tiết</DropdownMenuItem><DropdownMenuItem onSelect={()=>void requestMove(card)}>Chuyển tới…</DropdownMenuItem></DropdownMenuContent></DropdownMenu>}
               </div>
               {view.epics.has(card.issue.issueId) && <div className="mt-2"><EpicBadge epic={view.epics.get(card.issue.issueId)} onOpen={setSelected} /></div>}
-              <div className="mt-3 flex items-center gap-2"><button className="text-xs text-[#6b778c] hover:underline" onClick={()=>setSelected(card.issue.issueId)}>{card.issue.issueKey}</button><span className="ml-auto"><PriorityBadge value={card.issue.priority}/></span><PointsBadge points={card.issue.storyPoints}/><Avatar name={card.issue.assigneeName}/></div>
+              <div className="mt-3 flex items-center gap-2"><TypeIcon icon={card.issue.issueTypeName.toLowerCase()} name={card.issue.issueTypeName}/><button className="text-xs font-medium text-[#44546f] hover:underline" onClick={()=>setSelected(card.issue.issueId)}>{card.issue.issueKey}</button><span className="ml-auto"/><PointsBadge points={card.issue.storyPoints}/><Avatar name={card.issue.assigneeName} size={28}/></div>
+              <div className="mt-2"><PriorityBadge value={card.issue.priority}/></div>
             </article>}</Draggable>)}{drop.placeholder}{!col.shown.length&&<p className="py-6 text-center text-xs text-[#6b778c]">{view.filtered?'Không có card khớp bộ lọc':'Chưa có card trong sprint'}</p>}
           </div>}</Droppable>
         </section>)}
-      </div></DragDropContext>
+      </BoardLanes></DragDropContext>
       {!!view.unmapped.length&&<section aria-label="Chưa phân cột" className="space-y-2 rounded border border-dashed border-amber-400 p-3"><h2 className="text-sm font-semibold">Chưa phân cột ({view.unmapped.length})</h2><p className="text-xs text-[#6b778c]">Ánh xạ trạng thái trong Cấu hình board hoặc chuyển issue sang trạng thái đã có cột.</p>{view.unmapped.map((c)=><div key={c.issue.issueId} className="flex flex-wrap items-center gap-3 text-sm"><button className="text-blue-700" onClick={()=>setSelected(c.issue.issueId)}>{c.issue.issueKey} · {c.issue.summary}</button><EpicBadge epic={view.epics.get(c.issue.issueId)} onOpen={setSelected} />{editable&&<Btn disabled={busy} onClick={()=>void requestMove(c)}>Chuyển tới…</Btn>}</div>)}</section>}
     </>}
     {pending&&<MoveDialog key={`${pending.card.issue.issueId}:${pending.columnId}`} data={data} pending={pending} error={write.error||localError} busy={write.busy} blocked={!editable} statuses={refs.data?.statuses||[]} onClose={()=>{setPending(null);setPreview(null);}} onChoose={(columnId,statusId,index)=>void commit(pending.card,columnId,statusId,index)}/>}

@@ -27,3 +27,7 @@
 @media (prefers-reduced-motion: reduce) {
   .connected-shell *, .connected-shell *::before, .connected-shell *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* Mỗi droppable chỉ có một vùng cuộn để giữ hành vi auto-scroll của hello-pangea. */
+[data-board-layout="wide"] .board-lane { max-height: 65dvh; overflow-y: auto; scrollbar-gutter: stable; }
+[data-board-layout="scroll"] .board-lane { overflow: visible; }

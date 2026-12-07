@@ -26,7 +26,8 @@
     "test:role-matrix:browser": "node tests/connected-role-matrix.browser.cjs",
     "test:pickers:browser": "node tests/connected-pickers.browser.cjs",
     "test:sprint-move:browser": "node tests/connected-sprint-move.browser.cjs",
-    "test:display:browser": "node tests/connected-display.browser.cjs"
+    "test:display:browser": "node tests/connected-display.browser.cjs",
+    "test:board-layout:browser": "node tests/connected-board-layout.browser.cjs"
   },
   "author": {
     "name": "Sanidhya Kumar Verma",
