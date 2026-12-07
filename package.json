@@ -19,6 +19,7 @@
     "test:board:browser": "node tests/connected-board.browser.cjs",
     "test:members:browser": "node tests/connected-members.browser.cjs",
     "test:notifications-reports:browser": "node tests/connected-notifications-reports.browser.cjs",
+    "test:profile-project-layout:browser": "node tests/connected-profile-project-layout.browser.cjs",
     "test:avatars:browser": "node tests/connected-avatars.browser.cjs",
     "test:account:browser": "node tests/connected-account.browser.cjs",
     "test:collaboration:browser": "node tests/connected-collaboration.browser.cjs",

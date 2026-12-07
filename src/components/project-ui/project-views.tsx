@@ -17,13 +17,13 @@ export function suggestProjectKey(name: string) {
   return name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'D').split(/[^a-zA-Z0-9]+/).filter(Boolean).map((w) => w[0]).join('').toUpperCase().slice(0, 10);
 }
 
-/** Ba trường trình bày dùng chung giữa fixture và API; không gọi service hoặc tự gán lead/quyền. */
-export function ProjectFields({ draft, onChange, errors = {}, disabled = false, keyReadOnly = false, descriptionLimit = 255 }: {
-  draft: ProjectDraft; onChange: (field: keyof ProjectDraft, value: string) => void; errors?: Record<string, string>; disabled?: boolean; keyReadOnly?: boolean; descriptionLimit?: number;
+/** Các trường nhận draft từ caller; showKey=false chỉ chuyển mã sang vùng chỉ đọc của settings, mặc định vẫn hiện ở form tạo. */
+export function ProjectFields({ draft, onChange, errors = {}, disabled = false, keyReadOnly = false, descriptionLimit = 255, showKey = true }: {
+  draft: ProjectDraft; onChange: (field: keyof ProjectDraft, value: string) => void; errors?: Record<string, string>; disabled?: boolean; keyReadOnly?: boolean; descriptionLimit?: number; showKey?: boolean;
 }) {
   return <>
     <Field label="Tên dự án" required error={errors.name}>{(p) => <TextInput {...p} autoFocus required maxLength={100} disabled={disabled} value={draft.name} onChange={(e) => onChange('name', e.target.value)} />}</Field>
-    <Field label="Mã dự án" required={!keyReadOnly} error={errors.key} hint="Tối đa 10 ký tự, dùng làm tiền tố mã công việc (vd. SCR-12). Không đổi được sau khi tạo.">{(p) => <TextInput {...p} required maxLength={10} disabled={disabled || keyReadOnly} readOnly={keyReadOnly} value={draft.key} onChange={(e) => onChange('key', e.target.value.toUpperCase())} className="w-40" />}</Field>
+    {showKey && <Field label="Mã dự án" required={!keyReadOnly} error={errors.key} hint="Tối đa 10 ký tự, dùng làm tiền tố mã công việc (vd. SCR-12). Không đổi được sau khi tạo.">{(p) => <TextInput {...p} required maxLength={10} disabled={disabled || keyReadOnly} readOnly={keyReadOnly} value={draft.key} onChange={(e) => onChange('key', e.target.value.toUpperCase())} className="w-40" />}</Field>}
     <Field label="Mô tả" error={errors.description} hint={`Tối đa ${descriptionLimit} ký tự.`}>{(p) => <TextArea {...p} rows={4} maxLength={descriptionLimit} disabled={disabled} value={draft.description} onChange={(e) => onChange('description', e.target.value)} />}</Field>
   </>;
 }

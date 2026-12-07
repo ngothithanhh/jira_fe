@@ -4,7 +4,7 @@ import {AccountAvatarEditor} from '../avatars/editor';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useQueryClient } from '@tanstack/react-query';
-import { Avatar, Btn, Card, Field, InlineAlert, PageHeading, TextInput } from '@/components/project-ui/kit';
+import { Btn, Card, Field, InlineAlert, PageHeading, TextInput } from '@/components/project-ui/kit';
 import { changeConnectedPassword, completeConnectedMutation, connectedMutation, hasPendingLogout } from '../client';
 import { useProjectMutationScope } from '../projects/queries';
 import { useSession, type AccountContext } from '../session';
@@ -22,6 +22,7 @@ export function ConnectedAccountProfile() {
   return <AccountForm key={session.data.user.userId} context={session.data} />;
 }
 
+/** Bố cục hồ sơ dùng user đã xác thực; các hàm lưu/đổi mật khẩu giữ nguyên dữ liệu và kiểm tra phiên. */
 function AccountForm({ context }: { context: AccountContext }) {
   const { user } = context;
   const queryClient = useQueryClient();
@@ -136,24 +137,32 @@ function AccountForm({ context }: { context: AccountContext }) {
   }
 
   return (
-    <div className="max-w-5xl space-y-4">
-      <PageHeading title="Hồ sơ cá nhân" />
-      <div className="grid gap-4 lg:grid-cols-2">
+    <div className="max-w-6xl space-y-6">
+      <PageHeading title="Hồ sơ cá nhân" description="Quản lý thông tin tài khoản và bảo mật." />
+      {/* Tách nhận diện khỏi form; hai vùng vẫn dùng cùng user của phiên và không tạo thêm request ghi. */}
+      <div className="grid items-start gap-5 lg:grid-cols-[260px_minmax(0,1fr)]">
+        <div className="space-y-4">
+          <Card><AccountAvatarEditor userId={user.userId} name={user.fullName||user.userName} email={user.email} subtitle={context.systemAdmin?'Quản trị viên hệ thống':'Người dùng'}/></Card>
+          <div className="space-y-3 px-1 text-sm">
+            {invitationReturn && <Link className="block text-[#0052cc] hover:underline" href={invitationReturn}>Quay lại lời mời</Link>}
+            <Link className="block text-[#0052cc] hover:underline" href="/app/account/project-invitations">Lời mời dự án</Link>
+          </div>
+        </div>
+        <div className="min-w-0 space-y-5">
         <Card title="Thông tin cá nhân">
-          <AccountAvatarEditor userId={user.userId} name={user.fullName||user.userName} subtitle={context.systemAdmin?'Quản trị viên hệ thống':'Người dùng'}/>
           <form className="space-y-4" onSubmit={saveProfile}>
-            <Field label="Tên người dùng" required>{(props) => (
+            <Field label="Tên người dùng" layout="row" required>{(props) => (
               <TextInput {...props} required maxLength={50} value={profile.userName} disabled={pending !== null || profileUncertain}
                 onChange={(event) => setDraft({ ...profile, userName: event.target.value })} />
             )}</Field>
-            <Field label="Họ và tên">{(props) => (
+            <Field label="Họ và tên" layout="row">{(props) => (
               <TextInput {...props} maxLength={100} value={profile.fullName} disabled={pending !== null || profileUncertain}
                 onChange={(event) => setDraft({ ...profile, fullName: event.target.value })} />
             )}</Field>
-            <Field label="Email đăng nhập">{(props) => <TextInput {...props} value={user.email} readOnly />}</Field>
+            <Field label="Email đăng nhập" layout="row">{(props) => <TextInput {...props} value={user.email} readOnly />}</Field>
             {profileError && <InlineAlert tone="error">{profileError}</InlineAlert>}
             {profileUncertain && <Btn onClick={() => window.location.reload()}>Tải lại hồ sơ</Btn>}
-            <div className="flex gap-2">
+            <div className="flex flex-wrap justify-end gap-2 border-t border-[#e4e9f1] pt-4">
               <Btn type="submit" variant="primary" disabled={!dirty || pending !== null || profileUncertain}>{pending === 'profile' ? 'Đang lưu…' : 'Lưu hồ sơ'}</Btn>
               <Btn type="button" variant="subtle" disabled={!draft || pending !== null || profileUncertain} onClick={() => { setDraft(null); setProfileError(null); }}>Hủy</Btn>
             </div>
@@ -167,18 +176,17 @@ function AccountForm({ context }: { context: AccountContext }) {
               ['newPassword', 'Mật khẩu mới', 'new-password'],
               ['confirm', 'Nhập lại mật khẩu mới', 'new-password'],
             ] as const).map(([key, label, autocomplete]) => (
-              <Field key={key} label={label} required error={fieldErrors[key]}>{(props) => (
+              <Field key={key} label={label} layout="row" required error={fieldErrors[key]}>{(props) => (
                 <TextInput {...props} type="password" required autoComplete={autocomplete} value={password[key]} disabled={pending !== null || profileUncertain}
                   onChange={(event) => setPassword({ ...password, [key]: event.target.value })} />
               )}</Field>
             ))}
             {passwordError && <InlineAlert tone="error">{passwordError}</InlineAlert>}
-            <Btn type="submit" variant="primary" disabled={pending !== null || profileUncertain}>{pending === 'password' ? 'Đang đổi mật khẩu…' : 'Đổi mật khẩu'}</Btn>
+            <div className="flex justify-end border-t border-[#e4e9f1] pt-4"><Btn type="submit" variant="primary" disabled={pending !== null || profileUncertain}>{pending === 'password' ? 'Đang đổi mật khẩu…' : 'Đổi mật khẩu'}</Btn></div>
           </form>
         </Card>
+        </div>
       </div>
-      {invitationReturn && <Link className="block text-[#0052cc]" href={invitationReturn}>Quay lại lời mời</Link>}
-      <Link className="block text-[#0052cc]" href="/app/account/project-invitations">Lời mời dự án</Link>
     </div>
   );
 }

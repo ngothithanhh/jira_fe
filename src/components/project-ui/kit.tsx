@@ -39,7 +39,7 @@ import { cn } from '@/lib/utils';
  */
 
 export {FONT} from './theme';
-import {FONT} from './theme';
+import {FONT,CARD_SURFACE} from './theme';
 import {SelectField} from './select-field';
 
 const buttonBase =
@@ -85,7 +85,7 @@ export const SelectInput = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HT
   return <select ref={ref} className={cn(inputClass, 'pr-7', className)} {...props} />;
 });
 
-/** Nhãn + control + lỗi; lỗi gắn aria-describedby để trình đọc màn hình đọc được. */
+/** Nhãn/control/lỗi giữ liên kết aria-describedby; layout row chỉ đổi vị trí ở desktop, mặc định stack cho caller cũ. */
 export function Field({
   label,
   error,
@@ -93,6 +93,7 @@ export function Field({
   required,
   children,
   className,
+  layout = 'stack',
 }: {
   label: string;
   error?: string;
@@ -100,11 +101,12 @@ export function Field({
   required?: boolean;
   children: (props: { id: string; 'aria-invalid': boolean; 'aria-describedby'?: string }) => ReactNode;
   className?: string;
+  layout?: 'stack' | 'row';
 }) {
   const id = useId();
   const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
   return (
-    <div className={cn('space-y-1', className)}>
+    <div className={cn('space-y-1',layout==='row'&&'sm:grid sm:grid-cols-[140px_minmax(0,1fr)] sm:items-start sm:gap-x-5 sm:space-y-0 [&>label]:sm:pt-2.5 [&>p]:sm:col-start-2 [&>p]:sm:mt-1', className)}>
       <label htmlFor={id} className="block text-xs font-semibold text-[#6b778c]">
         {label}
         {required && <span className="ml-0.5 text-[#de350b]">*</span>}
@@ -307,7 +309,7 @@ export function StateView({
   );
 }
 
-/** Dialog Radix: giữ focus trong modal, Esc/overlay đóng (trừ khi đang chặn vì dữ liệu chưa lưu). */
+/** Dialog giữ focus/Esc như cũ; compactBody chỉ bỏ padding thân rỗng, lỗi và nút vẫn do caller quản lý. */
 export function Modal({
   open,
   onOpenChange,
@@ -315,6 +317,7 @@ export function Modal({
   description,
   children,
   footer,
+  compactBody = false,
   width = 520,
 }: {
   open: boolean;
@@ -323,6 +326,7 @@ export function Modal({
   description?: string;
   children: ReactNode;
   footer?: ReactNode;
+  compactBody?: boolean;
   width?: number;
 }) {
   return (
@@ -346,7 +350,7 @@ export function Modal({
               <X size={18} />
             </DialogPrimitive.Close>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto px-6 py-3">{children}</div>
+          <div className={cn('min-h-0 flex-1 overflow-y-auto px-6',compactBody?'py-0':'py-3')}>{children}</div>
           {footer && <div className="flex flex-wrap justify-end gap-2 px-6 pb-5 pt-3">{footer}</div>}
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
@@ -503,16 +507,17 @@ export const tableClass = 'w-full border-collapse text-left text-sm text-[#172b4
 export const thClass = 'whitespace-nowrap border-b-2 border-[#dfe1e6] px-3 py-3 text-xs font-semibold text-[#44546f]';
 export const tdClass = 'border-b border-[#ebecf0] px-3 py-2.5 align-middle';
 
-export function Card({ title, children, action, className }: { title?: string; children: ReactNode; action?: ReactNode; className?: string }) {
+/** Card chỉ trình bày dữ liệu caller cấp; các trang dùng cùng màu/spacing, không thay icon hay luồng API. */
+export function Card({ title, children, action, className, bodyClassName }: { title?: string; children: ReactNode; action?: ReactNode; className?: string; bodyClassName?: string }) {
   return (
-    <section className={cn('rounded-[3px] border border-[#dfe1e6] bg-white', className)}>
+    <section className={cn(CARD_SURFACE, className)}>
       {title && (
-        <div className="flex items-center justify-between gap-2 border-b border-[#ebecf0] px-4 py-2.5">
+        <div className="flex items-center justify-between gap-2 border-b border-[#e4e9f1] bg-[#f8faff] px-4 py-3 sm:px-5">
           <h2 className="text-sm font-semibold text-[#172b4d]">{title}</h2>
           {action}
         </div>
       )}
-      <div className="relative overflow-x-auto p-4">{children}</div>
+      <div className={cn('relative min-w-0 overflow-x-auto p-4 sm:p-5',bodyClassName)}>{children}</div>
     </section>
   );
 }

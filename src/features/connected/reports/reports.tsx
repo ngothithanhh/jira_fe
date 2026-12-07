@@ -62,7 +62,7 @@ function Reports({ userId, requestedProjectId }: { userId: number; requestedProj
   const params=useSearchParams(),rawTab=params.get('tab');
   const tab:Tab=rawTab==='velocity'||rawTab==='burndown'?rawTab:'summary';
   const projectId=readId(requestedProjectId),project=useConnectedProject(projectId);
-  return <section className="w-full min-w-0 space-y-4">
+  return <section className="w-full min-w-0 max-w-7xl space-y-5">
     <PageHeading title="Báo cáo Scrum" breadcrumbs={[{label:'Dự án',href:'/app/projects'},{label:'Báo cáo Scrum'}]}/>
     {projectId===null?<EmptyState title="Dự án không khả dụng"/>:<QueryContent query={project}>{data=><>
       <TabBar label="Loại báo cáo" value={tab} onChange={value=>replaceSelection('tab',value)} tabs={tabs}/>
@@ -77,8 +77,8 @@ function SprintReports({ userId,projectId,tab,requestedSprintId }:ProjectSelecti
   return <QueryContent query={sprints}>{data=>{
     const selected=requestedSprintId===null?data.items[0]:data.selected;
     const sprint:ReportSprint|undefined=selected?{sprintId:selected.id,projectId,sprintName:selected.label,state:selected.state as ReportSprint['state'],startDate:null,endDate:null}:undefined;
-    return <div className="space-y-4"><div className="max-w-sm space-y-1"><label htmlFor="report-sprint" className="text-sm font-medium">Sprint</label>
-      <ConnectedEntityPicker id="report-sprint" kind="sprints" state="STARTED" projectId={projectId} label="Sprint" value={requestedSprintId??String(sprint?.sprintId??'')} onValueChange={id=>replaceSelection('sprintId',id)}/>
+    return <div className="space-y-4"><div className="flex flex-col gap-3 rounded-[3px] border border-[#e4e9f1] bg-white p-4 sm:flex-row sm:items-center sm:p-5"><label htmlFor="report-sprint" className="text-sm font-medium">Sprint</label>
+      <div className="w-full min-w-0 sm:max-w-sm"><ConnectedEntityPicker id="report-sprint" kind="sprints" state="STARTED" projectId={projectId} label="Sprint" value={requestedSprintId??String(sprint?.sprintId??'')} onValueChange={id=>replaceSelection('sprintId',id)}/></div>
     </div>
     {!sprint?(requestedSprintId===null?<EmptyState title="Chưa có sprint đã bắt đầu"/>:<InlineAlert tone="warning">Sprint trên URL không khả dụng cho dự án này. Vui lòng chọn sprint.</InlineAlert>)
       :tab==='summary'?<SprintSummary userId={userId} projectId={projectId} sprint={sprint}/>:<SprintBurndown userId={userId} projectId={projectId} sprint={sprint}/>}

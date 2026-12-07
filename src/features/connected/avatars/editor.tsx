@@ -12,7 +12,7 @@ import {avatarPreview} from './image';
 import {avatarMutationState as mutationState} from './mutation-state';
 
 /** Chọn ảnh chỉ tạo preview; lưu/gỡ dùng ID của phiên và version ảnh đang xem, không sửa hồ sơ tên/email. */
-export function AccountAvatarEditor({userId,name,subtitle}:{userId:number;name:string;subtitle:string}){
+export function AccountAvatarEditor({userId,name,subtitle,email}:{userId:number;name:string;subtitle:string;email?:string}){
   const query=useUserAvatar(userId),client=useQueryClient(),capture=useProjectMutationScope(),input=useRef<HTMLInputElement>(null),selection=useRef(0);
   const [draft,setDraft]=useState<{image:string;version:number}|null>(null),[removing,setRemoving]=useState<number|null>(null),[busy,setBusy]=useState(false),[processing,setProcessing]=useState(false),[error,setError]=useState('');
   // Editor remount phải nhận cả lỗi của request từ lần mở trước, không giữ snapshot khóa cũ.
@@ -57,15 +57,16 @@ export function AccountAvatarEditor({userId,name,subtitle}:{userId:number;name:s
       }
     }finally{mutationState.finish(userId);if(current())setBusy(false);}
   }
+  // Bố cục nhận diện đứng riêng; hộp gỡ chỉ giữ tiêu đề/nút và lỗi cần xử lý, không thêm mô tả thừa.
   const src=draft?.image??(!query.isError?query.data?.avatarBase64:null);
-  return <div className="mb-5 space-y-3"><div className="flex items-center gap-3"><Avatar name={name} size={64} src={src}/><div className="min-w-0"><h2 className="break-words font-semibold">{name}</h2><p className="text-sm text-[#44546f]">{subtitle}</p></div></div>
+  return <div className="space-y-4"><div className="flex flex-col items-center gap-3 text-center"><Avatar name={name} size={64} src={src}/><div className="min-w-0"><h2 className="break-words font-semibold">{name}</h2><p className="mt-1 text-sm text-[#44546f] break-words">{email}</p><p className="mt-2 text-xs text-[#0052cc]">{subtitle}</p></div></div>
     <input ref={input} type="file" accept="image/jpeg,image/png" className="sr-only" tabIndex={-1} aria-label="Chọn ảnh đại diện" onChange={event=>void choose(event.target.files?.[0])}/>
-    <div className="flex flex-wrap gap-2"><Btn disabled={locked||!query.data||query.isError} onClick={()=>input.current?.click()}>Đổi ảnh</Btn>{draft&&<><Btn variant="primary" disabled={locked||stale||query.isError} onClick={()=>void submit()}>Lưu ảnh</Btn><Btn disabled={locked} onClick={()=>{selection.current++;setDraft(null);setError('');}}>Hủy ảnh</Btn></>}{query.data?.avatarBase64&&!draft&&<Btn variant="subtle" disabled={locked||query.isError} onClick={()=>{setError('');setRemoving(query.data!.version);}}>Gỡ ảnh</Btn>}</div>
-    <p className="text-xs text-[#44546f]">JPG/PNG tối đa 2 MB. Ảnh được cắt vuông; mặc định hiển thị chữ.</p>
+    <div className="flex flex-wrap justify-center gap-2"><Btn disabled={locked||!query.data||query.isError} onClick={()=>input.current?.click()}>Đổi ảnh</Btn>{draft&&<><Btn variant="primary" disabled={locked||stale||query.isError} onClick={()=>void submit()}>Lưu ảnh</Btn><Btn disabled={locked} onClick={()=>{selection.current++;setDraft(null);setError('');}}>Hủy ảnh</Btn></>}{query.data?.avatarBase64&&!draft&&<Btn variant="subtle" disabled={locked||query.isError} onClick={()=>{setError('');setRemoving(query.data!.version);}}>Gỡ ảnh</Btn>}</div>
+    <p className="text-center text-xs text-[#44546f]">JPG/PNG tối đa 2 MB.</p>
     {(busy||processing)&&<p role="status" className="text-sm">{processing?'Đang xử lý ảnh…':'Đang lưu ảnh…'}</p>}
     {stale&&<InlineAlert tone="error">Ảnh đã được thay đổi ở nơi khác. Hủy bản nháp để chọn lại với phiên bản mới.</InlineAlert>}
     {(error||query.error)&&removing===null&&<InlineAlert tone="error">{error||query.error?.message}</InlineAlert>}
     {uncertain?<Btn onClick={()=>window.location.reload()}>Tải lại trang</Btn>:query.isError&&<Btn onClick={()=>void query.refetch()}>Tải lại ảnh</Btn>}
-    {removing!==null&&<Modal open title="Gỡ ảnh đại diện?" onOpenChange={open=>{if(!open&&!busy&&!uncertain)setRemoving(null);}} footer={<><Btn disabled={busy||uncertain} onClick={()=>setRemoving(null)}>Hủy</Btn><Btn variant="danger" disabled={locked||query.isError||query.data?.version!==removing} onClick={()=>void submit(true)}>Xác nhận gỡ</Btn></>}><p className="text-sm">Avatar sẽ trở về chữ cái tên của bạn.</p>{error&&<InlineAlert tone="error">{error}</InlineAlert>}{uncertain&&<Btn onClick={()=>window.location.reload()}>Tải lại trang</Btn>}</Modal>}
+    {removing!==null&&<Modal open compactBody={!error&&!uncertain} title="Gỡ ảnh đại diện?" onOpenChange={open=>{if(!open&&!busy&&!uncertain)setRemoving(null);}} footer={<><Btn disabled={busy||uncertain} onClick={()=>setRemoving(null)}>Hủy</Btn><Btn variant="danger" disabled={locked||query.isError||query.data?.version!==removing} onClick={()=>void submit(true)}>Xác nhận gỡ</Btn></>}>{error&&<InlineAlert tone="error">{error}</InlineAlert>}{uncertain&&<Btn onClick={()=>window.location.reload()}>Tải lại trang</Btn>}</Modal>}
   </div>;
 }

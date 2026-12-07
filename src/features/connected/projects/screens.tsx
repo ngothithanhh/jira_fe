@@ -1,4 +1,5 @@
 'use client';
+import {MetricCard} from '@/components/project-ui/metric-card';
 import {OverviewPanels} from './overview-panels';
 import {ProjectPageHeader as PageHeading} from './page-header';
 
@@ -8,7 +9,7 @@ import { useParams, usePathname, useRouter } from 'next/navigation';
 import { useMutation } from '@tanstack/react-query';
 import { Home, MoreHorizontal, Settings2, History, ListChecks, ListTodo, Columns3, Users, ChartNoAxesCombined } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { Btn, Card, TabBar, FONT, InlineAlert, StateView } from '@/components/project-ui/kit';
+import { Btn, Card, Field, TextInput, TabBar, FONT, InlineAlert, StateView } from '@/components/project-ui/kit';
 import { ProjectFields, ProjectsListView, type ProjectDraft, type ProjectListItem } from '@/components/project-ui/project-views';
 import { completeConnectedMutation, connectedMutation, ConnectedError } from '../client';
 import { useSession } from '../session';
@@ -79,10 +80,10 @@ export function ConnectedProjectOverview() {
   const { data } = useConnectedProject(projectIdFromRoute(params.projectId));
   if (!data) return null;
   const p = data.project;
-  return <div className="space-y-6"><PageHeading title="Tổng quan dự án" description="Tiến độ, công việc và hoạt động của nhóm." breadcrumbs={[{ label: 'Dự án', href: '/app/projects' }, { label: p.projectKey }]} />
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[{label:'Công việc',value:p.issueCount,href:'issues'},{label:'Thành viên',value:p.memberCount,href:'members'},{label:'Sprint',value:p.sprintCount,href:'backlog'},{label:'Sprint đang chạy',value:p.activeSprintName||'Chưa có',href:'board'}].map(({label,value,href})=><Link key={label} href={'/app/projects/'+p.projectId+'/'+href} className="min-w-0 rounded-md border border-[#dcdfe4] bg-white px-4 py-3 hover:border-[#0052cc] focus-visible:ring-2"><p className="text-sm text-[#44546f]">{label}</p><p className="mt-2 break-words text-xl font-semibold text-[#172b4d]">{value??'—'}</p></Link>)}</div>
-    <OverviewPanels projectId={p.projectId}/>
-    <Card title="Thông tin dự án"><dl className="grid grid-cols-[140px_1fr] gap-3 text-sm"><dt className="text-[#6b778c]">Mã dự án</dt><dd>{p.projectKey}</dd><dt className="text-[#6b778c]">Trưởng dự án</dt><dd>{p.leader?.userName || 'Chưa có người phụ trách'}</dd><dt className="text-[#6b778c]">Mô tả</dt><dd className="whitespace-pre-wrap break-words">{p.description || 'Chưa có mô tả.'}</dd></dl></Card>
+  // Số liệu và link giữ ID project đang mở; bố cục chỉ gom các phần đọc thật thành hai hàng cân đối.
+  return <div className="max-w-7xl space-y-6"><PageHeading title="Tổng quan dự án" description={p.description||'Tiến độ, công việc và hoạt động của nhóm.'} />
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[{label:'Công việc',value:p.issueCount,href:'issues'},{label:'Thành viên',value:p.memberCount,href:'members'},{label:'Sprint',value:p.sprintCount,href:'backlog'},{label:'Sprint đang chạy',value:p.activeSprintName||'Chưa có',href:'board'}].map(({label,value,href})=><MetricCard key={label} label={label} value={value} href={'/app/projects/'+p.projectId+'/'+href} tone="blue"/>)}</div>
+    <OverviewPanels project={p}/>
   </div>;
 }
 
@@ -91,7 +92,7 @@ export function ConnectedProjectSettings() {
   const params = useParams<{ projectId: string }>();
   const { data } = useConnectedProject(projectIdFromRoute(params.projectId));
   const [tab,setTab]=useState<'info'|'types'|'workflow'>('info');
-  return data ? <div className="space-y-5"><PageHeading title="Cài đặt dự án" description="Thông tin, loại công việc và quy tắc của dự án."/><TabBar label="Cài đặt dự án" tabs={[{value:'info',label:'Thông tin'},{value:'types',label:'Loại công việc'},{value:'workflow',label:'Quy tắc trạng thái'}]} value={tab} onChange={setTab}/><div hidden={tab!=='info'}><ProjectSettingsForm key={data.project.projectId} project={data.project} canEdit={data.context.projectPermissions.includes('UPDATE_PROJECT')} canDelete={data.context.projectPermissions.includes('DELETE_PROJECT')} /></div>{tab==='types'&&<ProjectTypeSettings projectId={data.project.projectId}/ >}{tab==='workflow'&&<WorkflowScreen readOnly/>}</div> : null;
+  return data ? <div className="max-w-6xl space-y-5"><PageHeading title="Cài đặt dự án" description="Thông tin, loại công việc và quy tắc của dự án."/><TabBar label="Cài đặt dự án" tabs={[{value:'info',label:'Thông tin'},{value:'types',label:'Loại công việc'},{value:'workflow',label:'Quy tắc trạng thái'}]} value={tab} onChange={setTab}/><div hidden={tab!=='info'}><ProjectSettingsForm key={data.project.projectId} project={data.project} canEdit={data.context.projectPermissions.includes('UPDATE_PROJECT')} canDelete={data.context.projectPermissions.includes('DELETE_PROJECT')} /></div>{tab==='types'&&<ProjectTypeSettings projectId={data.project.projectId}/ >}{tab==='workflow'&&<WorkflowScreen readOnly/>}</div> : null;
 }
 
 /** Form thông tin dùng fields đã duyệt; chỉ tên/mô tả được ghi, lead/key giữ read-only theo API thật. */
@@ -122,15 +123,23 @@ function ProjectSettingsForm({ project, canEdit, canDelete }: { project: Project
     catch { /* Giữ bản nháp và lỗi mutation để người dùng quyết định thử lại. */ }
     finally { submitting.current = false; setBusy(false); }
   }
-  return <div className="max-w-2xl space-y-6">
+  // Bản nháp/lưu vẫn nằm trong form cũ; mã và trưởng dự án đọc riêng từ project đã kiểm quyền.
+  return <div className="space-y-5">
     {!canEdit && <InlineAlert tone="info">Bạn chỉ được xem thông tin dự án.</InlineAlert>}
-    <form className="space-y-4" onSubmit={submit}>
-      {save.isError && <InlineAlert tone="error">{save.error.message}</InlineAlert>}
-      <ProjectFields draft={draft} errors={errors} keyReadOnly disabled={!canEdit || busy} onChange={(field, value) => setDraft((f) => ({ ...f, [field]: value }))} />
-      <p className="text-sm text-[#6b778c]">Trưởng dự án: {project.leader?.userName || 'Chưa có người phụ trách'}</p>
-      {canEdit && <div className="flex gap-2"><Btn type="submit" variant="primary" disabled={!dirty || busy}>{busy ? 'Đang lưu…' : 'Lưu'}</Btn><Btn variant="subtle" disabled={!dirty || busy} onClick={() => { setDraft(initial()); setErrors({}); save.reset(); }}>Hủy</Btn></div>}
-    </form>
-    {canDelete && <Card title="Vùng nguy hiểm"><p className="mb-3 text-sm text-[#42526e]">Chỉ xóa được khi dự án không còn công việc, sprint, board hoặc thành viên khác chủ dự án.</p><Btn variant="danger" onClick={() => setDeleting(true)}>Xóa dự án</Btn></Card>}
+    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_260px]">
+      <Card title="Thông tin chung">
+        <form className="space-y-5" onSubmit={submit}>
+          {save.isError && <InlineAlert tone="error">{save.error.message}</InlineAlert>}
+          <ProjectFields draft={draft} errors={errors} keyReadOnly showKey={false} disabled={!canEdit || busy} onChange={(field, value) => setDraft((f) => ({ ...f, [field]: value }))} />
+          {canEdit && <div className="flex flex-wrap justify-end gap-2 border-t border-[#e4e9f1] pt-4"><Btn variant="subtle" disabled={!dirty || busy} onClick={() => { setDraft(initial()); setErrors({}); save.reset(); }}>Hủy</Btn><Btn type="submit" variant="primary" disabled={!dirty || busy}>{busy ? 'Đang lưu…' : 'Lưu'}</Btn></div>}
+        </form>
+      </Card>
+      <Card title="Thông tin dự án"><div className="space-y-5">
+        <Field label="Mã dự án" hint="Không đổi được sau khi tạo.">{props=><TextInput {...props} value={project.projectKey} disabled readOnly/>}</Field>
+        <dl className="border-t border-[#e4e9f1] pt-4 text-sm"><dt className="text-xs font-semibold text-[#6b778c]">Trưởng dự án</dt><dd className="mt-2 break-words text-[#172b4d]">{project.leader?.userName || 'Chưa có người phụ trách'}</dd></dl>
+      </div></Card>
+    </div>
+    {canDelete && <Card title="Vùng nguy hiểm" className="border-[#ffbdad] [&>div:first-child]:border-[#ffbdad] [&>div:first-child]:bg-[#fff5f2] [&_h2]:text-[#bf2600]" bodyClassName="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between"><p className="max-w-2xl text-sm text-[#42526e]">Chỉ xóa được khi dự án không còn công việc, sprint, board hoặc thành viên khác chủ dự án.</p><Btn variant="danger" onClick={() => setDeleting(true)}>Xóa dự án</Btn></Card>}
     {deleting && <DeleteConnectedProject project={projectItem(project)} onClose={() => setDeleting(false)} onDeleted={() => router.replace('/app/projects')} />}
   </div>;
 }
