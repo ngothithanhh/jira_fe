@@ -107,10 +107,10 @@ function PlanningScreen({projectId}:{projectId:number}) {
     createSprint: async (d) => { requireRight(canSprint); await write.run('sprints',{method:'POST',body:JSON.stringify({projectId,sprintName:d.name,goal:d.goal,startDate:d.startDate ? `${d.startDate}T00:00:00` : null,endDate:d.endDate ? `${d.endDate}T00:00:00` : null})},'Đã tạo sprint'); },
     moveIssue: async (issueId,from,to) => {
       requireRight(canSprint); if (from === to) return;
-      if (from !== null && to !== null) throw new Error('Đưa công việc về backlog trước khi chuyển sang sprint khác.');
       const source = from === null ? planning.data!.backlog : planning.data!.sprints.find((s) => s.id === from)?.issues;
       if (!source?.some((i) => i.id === issueId)) throw new Error('Danh sách đã thay đổi. Hãy tải lại backlog.');
-      await write.run(`sprints/${to ?? from}/issues/${issueId}`,{method:to === null ? 'DELETE' : 'POST'},'Đã chuyển công việc');
+      // Một API có nguồn kỳ vọng; không ghép gỡ/thêm khiến task rơi về backlog nếu request sau lỗi.
+      await write.run(`projects/${projectId}/issues/${issueId}/sprint-move`,{method:'POST',body:JSON.stringify({sourceSprintId:from,targetSprintId:to})},'Đã chuyển công việc');
     },
     reorder: async (group,ids) => { requireRight(group === null ? canEdit || canSprint : canSprint); orderedPlanning(planning.data!,group,ids);
       await write.run(group === null ? `projects/${projectId}/backlog/order` : `sprints/${group}/issues/order`,{method:'PUT',body:JSON.stringify({issueIds:ids})},'Đã lưu thứ tự'); },
@@ -151,6 +151,7 @@ function PlanningScreen({projectId}:{projectId:number}) {
     <div className="mb-3 flex justify-end"><Btn disabled={planning.isFetching || busy} onClick={() => { void refs.refetch(); void planning.refetch(); }}><RefreshCw />Tải lại</Btn></div>
     {(write.error || localError || sprintWrite.uncertain && !sprintDialog) && <div className="mb-4"><InlineAlert tone="error">{write.error || localError || sprintWrite.error || 'Chưa xác nhận được kết quả sửa hoặc xóa sprint. Hãy tải lại trang.'}</InlineAlert></div>}
     <BacklogView data={planning.data} actions={safeActions} busy={busy} writeDisabled={!!error} notify={false} onOpenIssue={setSelected}
+      moveScope={actor+':'+projectId}
       renderAssigneeFilter={(value,onChange)=><ConnectedEntityPicker className="w-full sm:w-64" kind="members" projectId={projectId} label="Lọc người phụ trách" value={value} onValueChange={onChange}
         special={[{value:'',label:'Mọi người phụ trách'},{value:'__none',label:'Chưa phân công'}]}/>}
       onCreateIssue={() => setCreate(true)}

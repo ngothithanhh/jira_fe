@@ -114,7 +114,7 @@ async function adminWriteHarness(run,{identity=8,status=204,afterWriteIdentity,c
     const source=ts.transpileModule(fs.readFileSync(new URL('../src/features/connected/admin-users/queries.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
     const dependencies={
       react:{useRef:value=>({current:value}),useState:value=>{const index=state.length;state.push(typeof value==='function'?value():value);return [state[index],next=>state[index]=next];}},
-      '@tanstack/react-query':{useQueryClient:()=>qc},'next/navigation':{useRouter:()=>({replace:()=>{}})},sonner:{toast:{success:message=>toasts.push(message),warning:message=>toasts.push(message)}},
+      '@tanstack/react-query':{useQueryClient:()=>qc},'next/navigation':{useRouter:()=>({replace:()=>{}})},'../feedback':{feedback:{success:message=>toasts.push(message),warning:message=>toasts.push(message)},setAuthNotice:code=>toasts.push(code)},
       '../client':transport,'../session':{useSession:()=>({data:{user:{userId:8}}})},'../projects/queries':{useProjectMutationScope:()=>()=>()=>true},
       '../configuration/queries':{configurationRead:read,configGateKey:actor=>['connected','config-gate',actor]},'./contract':{userFrom,userPageFrom}
     };

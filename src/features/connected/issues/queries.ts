@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { toast } from 'sonner';
+import {feedback} from '../feedback';
 import { completeConnectedMutation, connectedMutation, connectedReadForActor, connectedRequest, ConnectedError } from '../client';
 import { useSession } from '../session';
 import { projectTypeFrom } from '../configuration/contract';
@@ -124,14 +124,14 @@ export function useIssueWrite(projectId: number) {
         // Đọc trong callback sau khi lấy khóa/kiểm auth; refetch có thể đã cập nhật cache trong thời gian chờ đó.
         const latest = saved && typeof saved.issueId === 'number' && saved.projectId === projectId
           ? client.getQueryData<IssueDto>(['connected','issue',actor,projectId,saved.issueId]) ?? result : result;
-        complete?.(latest as T); if (message) toast.success(message);
+        complete?.(latest as T); if (message) feedback.success(message);
       });
       if (!completed) throw new ConnectedError(409,'Phiên đã thay đổi.');
       return result;
     } catch (err) {
       if (current()) {
         if (err instanceof ConnectedError && err.status === 409) await refresh();
-        await completeConnectedMutation(actor,current,() => { const message = err instanceof Error ? err.message : 'Không thể thực hiện yêu cầu.'; setError(message); toast.error(message); });
+        await completeConnectedMutation(actor,current,() => { const message = err instanceof Error ? err.message : 'Không thể thực hiện yêu cầu.'; setError(message); });
       }
       throw err;
     } finally { locked.current = false; if (current()) setBusy(false); }

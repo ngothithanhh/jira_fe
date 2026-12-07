@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ClipboardList, Settings2, FolderKanban, LogOut, UserRound } from 'lucide-react';
-import { toast } from 'sonner';
+import {setAuthNotice} from './feedback';
+import {FeedbackBar} from './feedback-bar';
 import { Btn, FONT, InlineAlert } from '@/components/project-ui/kit';
 import { announceSession, connectedRequest, markLogoutPending, withSessionLock } from './client';
 import { NotificationBell } from './notifications/notification-bell';
@@ -30,7 +31,7 @@ export function ConnectedShell({ children }: { children: ReactNode }) {
     // Ghi ý định trước request để refresh trang lúc offline cũng không làm phiên cũ tự sống lại.
     markLogoutPending();
     try { await withSessionLock(() => connectedRequest('auth/logout', { method: 'POST' }, false)); }
-    catch (error) { toast.warning(error instanceof Error ? error.message : 'Chưa xác nhận thu hồi phiên trên máy chủ.'); }
+    catch { setAuthNotice('logoutUnconfirmed'); }
     finally { announceSession('ended'); router.replace('/app/sign-in'); setPending(false); }
   }
   if (session.switching || session.isPending || (session.isSuccess && !session.data)) return <div className="p-8 text-sm text-[#6b778c]" role="status">Đang kiểm tra phiên đăng nhập…</div>;
@@ -52,7 +53,7 @@ export function ConnectedShell({ children }: { children: ReactNode }) {
         {session.data.systemAdmin && <Link href="/app/admin/issue-types" className="flex items-center gap-2 rounded-[3px] px-3 py-2 text-sm hover:bg-[#ebecf0]"><Settings2 size={18}/>Cấu hình hệ thống</Link>}
         {selectedProjectId !== null && <ProjectNavigation id={selectedProjectId} />}
       </nav>
-      <main className="min-w-0 flex-1 p-5 sm:p-8">{children}</main>
+      <main className="min-w-0 flex-1 p-5 sm:p-8"><FeedbackBar/>{children}</main>
     </div>
   </div>;
 }

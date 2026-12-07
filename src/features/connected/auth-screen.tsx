@@ -8,6 +8,7 @@ import { Btn, Field, FONT, InlineAlert, TextInput } from '@/components/project-u
 import { announceSession, connectedRequest, hasPendingLogout, safeReturnTo, withSessionLock } from './client';
 import type { VerificationView } from './registration/contract';
 import { startRegistration } from './registration/queries';
+import {AuthFeedback} from './feedback-bar';
 
 /** Form thật dùng cùng bộ giao diện đã duyệt; submit chỉ đổi trang sau khi BE đã xác nhận và Next đã cấp cookie. */
 export function ConnectedAuthScreen({ register = false, onRegistered, registrationNotice }: {
@@ -49,6 +50,7 @@ export function ConnectedAuthScreen({ register = false, onRegistered, registrati
       <Link href="/app/projects" className="mb-6 flex items-center justify-center gap-2 text-[22px] font-semibold"><ClipboardList size={28} className="text-[#0052cc]" />Quản lý dự án</Link>
       <form onSubmit={submit} className="space-y-5 rounded-[3px] bg-white px-8 py-8 shadow-[0_0_10px_rgba(9,30,66,0.1)]">
         <h1 className="text-center text-xl font-semibold">{register ? 'Tạo tài khoản' : 'Đăng nhập'}</h1>
+        {!register&&<AuthFeedback/>}
         {register && <p className="text-center text-sm text-[#42526e]">Nhập mã 6 số gửi qua email để hoàn tất đăng ký.</p>}
         {(error || registrationNotice) && <InlineAlert tone="error">{error || registrationNotice}</InlineAlert>}
         {register && <><Field label="Họ và tên" required>{(p) => <TextInput {...p} required maxLength={100} autoComplete="name" value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} />}</Field>

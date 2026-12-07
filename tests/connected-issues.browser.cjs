@@ -249,6 +249,7 @@ const ok=(r)=>{assert.ok(r.status>=200&&r.status<300,JSON.stringify(r));return r
     const sprint=ok(await request(page,`sprints/project/${shop.id}`)).find((s)=>s.sprintName===tag+' Sprint');assert.ok(sprint);
     await backlog.getByRole('button',{name:`Thao tác ${issue.issueKey}`,exact:true}).click();
     await page.getByRole('menuitem',{name:'Chuyển tới '+sprint.sprintName,exact:true}).click();
+    await page.getByRole('dialog',{name:'Chuyển công việc',exact:true}).getByRole('button',{name:'Xác nhận',exact:true}).click();
     await page.getByRole('region',{name:sprint.sprintName,exact:true}).getByRole('button',{name:new RegExp(issue.issueKey+' ')}).waitFor();
     assert.ok(ok(await request(page,`sprints/${sprint.sprintId}/issues`)).some((i)=>i.issueId===issue.issueId));
     assert.ok(!ok(await request(page,`projects/${shop.id}/backlog`)).some((i)=>i.issueId===issue.issueId));

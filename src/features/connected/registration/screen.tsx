@@ -2,7 +2,7 @@
 
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { toast } from 'sonner';
+import {setAuthNotice} from '../feedback';
 import { Modal } from '@/components/project-ui/kit';
 import { ConnectedAuthScreen } from '../auth-screen';
 import { ConnectedError, safeReturnTo } from '../client';
@@ -26,7 +26,7 @@ export function ConnectedRegistrationScreen() {
 
   const finishRegistration = useCallback(() => {
     sessionStorage.removeItem(FLOW_KEY);
-    toast.success('Đăng ký thành công. Bạn có thể đăng nhập.');
+    setAuthNotice('registered');
     router.replace(signIn);
   }, [router, signIn]);
 

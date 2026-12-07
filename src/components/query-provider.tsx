@@ -9,7 +9,8 @@ function makeQueryClient() {
   return new QueryClient({
     queryCache: new QueryCache({
       onError: (error) => {
-        if (!isServer) toast.error(getApiErrorMessage(error));
+        // /app có cache và vùng lỗi tại từng màn; không xếp thêm popup lỗi từ provider legacy vào hàng đợi.
+        if (!isServer&&!/^\/app(?:\/|$)/.test(window.location.pathname)) toast.error(getApiErrorMessage(error));
       },
     }),
     defaultOptions: {

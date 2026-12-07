@@ -1,8 +1,9 @@
 'use client';
 
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { DragDropContext, Draggable, Droppable, type DropResult } from '@hello-pangea/dnd';
 import {
+  AlertTriangle,
   ArrowDown,
   ArrowUp,
   CalendarDays,
@@ -18,7 +19,11 @@ import {
   SquareCheck,
   X,
 } from 'lucide-react';
-import { toast } from 'sonner';
+import {feedback} from '../../connected/feedback';
+import {FeedbackBar} from '../../connected/feedback-bar';
+import {ConnectedError} from '../../connected/client';
+import {InlineAlert} from '@/components/project-ui/kit';
+import {sprintMoveDraft,sprintMoveAvailable,isSprintMoveUncertain,markSprintMoveUncertain,type SprintMoveDraft} from '../sprint-move';
 import { LocalEntityPicker } from '@/components/project-ui/entity-picker';
 import { Button } from '@/components/ui/button';
 import {
@@ -66,6 +71,7 @@ export function BacklogView({
   writeDisabled = false,
   onManageSprint,
   renderAssigneeFilter,
+  moveScope,
 }: {
   data: PlanningData;
   actions: PlanningActions;
@@ -77,6 +83,7 @@ export function BacklogView({
   writeDisabled?: boolean;
   onManageSprint?: (sprintId: number, operation: 'edit' | 'delete') => void;
   renderAssigneeFilter?: (value:string,onChange:(value:string)=>void) => ReactNode;
+  moveScope?:string;
 }) {
   const [search, setSearch] = useState('');
   const [person, setPerson] = useState('');
@@ -88,6 +95,24 @@ export function BacklogView({
   const [complete, setComplete] = useState<PlanningSprint | null>(null);
   const [completeTarget,setCompleteTarget]=useState('');
   const [sprintSearch,setSprintSearch]=useState('');
+  const scope=moveScope||'preview:'+data.projectId;
+  const [move,setMove]=useState<SprintMoveDraft|null>(null),[moveError,setMoveError]=useState(''),[moveUncertain,setMoveUncertain]=useState(()=>isSprintMoveUncertain(scope)),[moving,setMoving]=useState(false);
+  const moveLock=useRef(false);
+  // Chỉ mở câu xác nhận từ snapshot hiện tại, không gọi API hoặc cập nhật vị trí task trước khi người dùng đồng ý.
+  function queueMove(issueId:number,from:number|null,to:number|null) {
+    if(busy||moving||moveLock.current||isSprintMoveUncertain(scope)||writeDisabled||!permissions.sprint)return;
+    try{setMoveError('');setMove(sprintMoveDraft(data,issueId,from,to));}catch(e){setLocalError(e instanceof Error?e.message:'Không thể chuyển công việc.');}
+  }
+  // Khóa đồng bộ chống double-click; lỗi không rõ kết quả giữ latch tới reload, không tự phát lại mutation.
+  async function confirmMove() {
+    if(!move||moveLock.current||busy||isSprintMoveUncertain(scope)||writeDisabled||!permissions.sprint||!sprintMoveAvailable(data,move))return;
+    moveLock.current=true;setMoving(true);setMoveError('');
+    try{await actions.moveIssue(move.issueId,move.from,move.to);setMove(null);if(notify)feedback.success('Đã chuyển công việc');}
+    catch(error){const unclear=!(error instanceof ConnectedError)||error.status===0||error.status>=500;
+      if(unclear)markSprintMoveUncertain(scope);setMoveUncertain(unclear);setMoveError(unclear?'Chưa xác nhận được kết quả. Hãy tải lại backlog trước khi chuyển tiếp.':error.message);}
+    finally{moveLock.current=false;setMoving(false);}
+  }
+  const [localError,setLocalError]=useState('');
   const allIssues = [...data.sprints.flatMap((sprint) => sprint.issues), ...data.backlog];
   const issueKeys = new Map(allIssues.map((issue) => [issue.id, issue.key]));
   const selected = allIssues.find((issue) => issue.id === selectedId);
@@ -124,10 +149,10 @@ export function BacklogView({
     if (writeDisabled) return false;
     try {
       await action();
-      if (message && notify) toast.success(message);
+      if (message && notify) feedback.success(message);
       return true;
     } catch (error) {
-      if (notify) toast.error(error instanceof Error ? error.message : 'Không thể thực hiện thao tác. Vui lòng thử lại.');
+      if (notify) setLocalError(error instanceof Error ? error.message : 'Không thể thực hiện thao tác. Vui lòng thử lại.');
       return false;
     }
   }
@@ -152,7 +177,7 @@ export function BacklogView({
       to = groupId(result.destination.droppableId);
     if (from !== to) {
       if (!permissions.sprint) return;
-      await execute(() => actions.moveIssue(Number(result.draggableId), from, to), 'Đã chuyển công việc');
+      queueMove(Number(result.draggableId),from,to);
       return;
     }
     if (result.source.index === result.destination.index) return;
@@ -171,6 +196,9 @@ export function BacklogView({
   }
   return (
     <>
+      {notify&&<FeedbackBar/>}
+      {localError&&<InlineAlert tone="error">{localError}</InlineAlert>}
+      {moveUncertain&&!move&&<InlineAlert tone="warning">Chưa xác nhận được kết quả chuyển công việc. <button type="button" className="underline" onClick={()=>window.location.reload()}>Tải lại backlog</button></InlineAlert>}
       {/* Tiêu đề và hành động chính theo bố cục Jira; tạo sprint nằm sau nhóm backlog để không lặp CTA. */}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-[24px] font-medium leading-8 text-[#172b4d]">Backlog</h1>
@@ -456,35 +484,13 @@ export function BacklogView({
                                       <DropdownMenuItem onSelect={() => onOpenIssue ? onOpenIssue(issue.id) : setSelectedId(issue.id)}>
                                         Xem chi tiết
                                       </DropdownMenuItem>
-                                      {group.id !== null ? (
-                                        <DropdownMenuItem
-                                          disabled={!permissions.sprint || busy}
-                                          onSelect={() =>
-                                            execute(
-                                              () => actions.moveIssue(issue.id, group.id, null),
-                                              'Đã đưa công việc về backlog',
-                                            )
-                                          }
-                                        >
-                                          Đưa về backlog
-                                        </DropdownMenuItem>
-                                      ) : (
-                                        <div><div className="p-2"><input type="search" aria-label="Tìm sprint đích" placeholder="Tìm sprint…" value={sprintSearch} onChange={e=>setSprintSearch(e.target.value)} onKeyDown={e=>e.stopPropagation()} className={fieldClass}/></div><div className="max-h-60 overflow-y-auto">
-                                        {data.sprints.filter(s=>normalized(s.name).includes(normalized(sprintSearch))).map((target) => (
-                                          <DropdownMenuItem
-                                            disabled={!permissions.sprint || busy}
-                                            key={target.id}
-                                            onSelect={() =>
-                                              execute(
-                                                () => actions.moveIssue(issue.id, null, target.id),
-                                                `Đã chuyển tới ${target.name}`,
-                                              )
-                                            }
-                                          >
-                                            Chuyển tới {target.name}
-                                          </DropdownMenuItem>
-                                        ))}</div></div>
-                                      )}
+                                      {group.id!==null&&<DropdownMenuItem disabled={!permissions.sprint||busy||moving||moveUncertain}
+                                        onSelect={()=>queueMove(issue.id,group.id,null)}>Đưa về backlog</DropdownMenuItem>}
+                                      <div><div className="p-2"><input type="search" aria-label="Tìm sprint đích" placeholder="Tìm sprint…" value={sprintSearch} onChange={e=>setSprintSearch(e.target.value)} onKeyDown={e=>e.stopPropagation()} className={fieldClass}/></div>
+                                        <div className="max-h-60 overflow-y-auto">{data.sprints.filter(target=>target.id!==group.id&&normalized(target.name).includes(normalized(sprintSearch))).map(target=>
+                                          <DropdownMenuItem key={target.id} disabled={!permissions.sprint||busy||moving||moveUncertain}
+                                            onSelect={()=>queueMove(issue.id,group.id,target.id)}>Chuyển tới {target.name}</DropdownMenuItem>)}</div>
+                                      </div>
                                     </DropdownMenuContent>
                                   </DropdownMenu>
                                 </div>
@@ -598,6 +604,18 @@ export function BacklogView({
               }}
             />
           )}
+        </DialogContent>
+      </Dialog>
+      <Dialog open={!!move} onOpenChange={open=>{if(!open&&!moving&&!busy)setMove(null);}}>
+        <DialogContent className="max-w-[440px] rounded-[6px] sm:rounded-[6px]" onEscapeKeyDown={e=>{if(moving||busy)e.preventDefault();}} onPointerDownOutside={e=>{if(moving||busy)e.preventDefault();}}>
+          <DialogHeader><DialogTitle className="flex items-center gap-2 text-lg"><AlertTriangle size={20} className="text-[#ffab00]"/>Chuyển công việc</DialogTitle>
+            <DialogDescription>Phạm vi sprint sẽ thay đổi.</DialogDescription></DialogHeader>
+          <p className="text-sm leading-6 text-[#42526e]"><strong>{move?.issueKey}</strong> sẽ được chuyển từ <strong>{move?.fromName}</strong> sang <strong>{move?.toName}</strong>.</p>
+          {moveError?<InlineAlert tone="error">{moveError}</InlineAlert>:move&&!moving&&!busy&&!sprintMoveAvailable(data,move)&&<InlineAlert tone="warning">Danh sách đã thay đổi. Hãy tải lại backlog.</InlineAlert>}
+          <DialogFooter><Button type="button" className={secondaryAction} variant="secondary" disabled={moving||busy} onClick={()=>setMove(null)}>Hủy</Button>
+            {moveUncertain?<Button type="button" className={primaryAction} onClick={()=>window.location.reload()}>Tải lại backlog</Button>
+              :<Button type="button" className={primaryAction} disabled={moving||busy||writeDisabled||!permissions.sprint||!move||!sprintMoveAvailable(data,move)} onClick={()=>void confirmMove()}>{moving?'Đang chuyển…':'Xác nhận'}</Button>}
+          </DialogFooter>
         </DialogContent>
       </Dialog>
       <Dialog

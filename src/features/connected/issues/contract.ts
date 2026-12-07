@@ -4,7 +4,7 @@ export const priorities = ['HIGHEST', 'HIGH', 'MEDIUM', 'LOW', 'LOWEST'] as cons
 const id = (s: unknown) => typeof s === 'number' && Number.isInteger(s) && s > 0 && s <= 2147483647;
 const natural = (s: string) => /^(0|[1-9]\d*)$/.test(s) && Number.isSafeInteger(Number(s));
 const positive = (s: string) => /^[1-9]\d*$/.test(s) && id(Number(s));
-type Kind = 'read' | 'create' | 'edit' | 'delete' | 'assign' | 'status' | 'order' | 'sprint' | 'sprint-edit' | 'sprint-delete' | 'link' | 'start' | 'complete';
+type Kind = 'read' | 'create' | 'edit' | 'delete' | 'assign' | 'status' | 'order' | 'sprint' | 'sprint-edit' | 'sprint-delete' | 'link' | 'start' | 'complete' | 'sprint-move';
 export type IssueRoute = { kind: Kind; write: boolean; suffix: string };
 
 /** Chỉ mở các API issue/lập kế hoạch đã nối. ID trên path luôn là khóa DB nguyên dương. */
@@ -19,6 +19,7 @@ export function issueRoute(route: string, method: string, query: URLSearchParams
       || /^sprints\/project\/[1-9]\d*$/.test(route) || /^sprints\/[1-9]\d*\/issues$/.test(route) || route === 'issue-statuses') kind = 'read';
     else if (route === 'workflows/allowed-transitions') { kind = 'read'; allowed = ['currentStatusId']; }
   } else if (method === 'POST' && route === 'issues') kind = 'create';
+  else if(method==='POST'&&/^projects\/[1-9]\d*\/issues\/[1-9]\d*\/sprint-move$/.test(route))kind='sprint-move';
   else if (/^issues\/[1-9]\d*$/.test(route) && method === 'PUT') kind = 'edit';
   else if (/^issues\/[1-9]\d*$/.test(route) && method === 'DELETE') { kind = 'delete'; allowed = ['expectedVersion']; }
   else if (/^issues\/[1-9]\d*\/assign$/.test(route) && method === 'PUT') { kind = 'assign'; allowed = ['assigneeId']; }
@@ -50,6 +51,15 @@ export function issueRoute(route: string, method: string, query: URLSearchParams
 
 /** Chỉ chuyển trường API cho phép; reporter, rank, version và quyền không lấy từ body browser. */
 export function issueBody(kind: Kind, input: unknown): string | undefined {
+  // Có đủ hai khóa dù null=backlog; không chuyển actor, project hay trạng thái từ body sang API move.
+  if(kind==='sprint-move'){
+    if(!input||typeof input!=='object'||Array.isArray(input))throw Error('Dữ liệu chuyển sprint không hợp lệ.');
+    const v=input as Record<string,unknown>,keys=Object.keys(v);
+    if(keys.length!==2||!keys.includes('sourceSprintId')||!keys.includes('targetSprintId')
+      ||v.sourceSprintId!==null&&!id(v.sourceSprintId)||v.targetSprintId!==null&&!id(v.targetSprintId)
+      ||v.sourceSprintId===v.targetSprintId)throw Error('Sprint nguồn/đích không hợp lệ.');
+    return JSON.stringify({sourceSprintId:v.sourceSprintId,targetSprintId:v.targetSprintId});
+  }
   if (kind === 'sprint-edit') return JSON.stringify(sprintPatch(input));
   if (!['create','edit','order','sprint'].includes(kind)) return undefined;
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Dữ liệu không hợp lệ.');

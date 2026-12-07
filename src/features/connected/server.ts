@@ -203,7 +203,7 @@ export async function backendRoute(request: Request, path: string[]) {
   }
   // Giới hạn payload lập kế hoạch; các thao tác link/status/assign không cần body.
   if (issue?.kind === 'sprint-delete' && await request.text() !== '') return failure(400, 'Yêu cầu xóa sprint không nhận body.');
-  if (issue?.write && ['create','edit','order','sprint','sprint-edit'].includes(issue.kind)) {
+  if (issue?.write && ['create','edit','order','sprint','sprint-edit','sprint-move'].includes(issue.kind)) {
     const raw = await request.text();
     if (raw.length > 1048576) return failure(413, 'Dữ liệu quá dài.');
     try { body = issueBody(issue.kind, JSON.parse(raw)); }
