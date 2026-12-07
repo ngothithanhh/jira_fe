@@ -138,55 +138,51 @@ function AccountForm({ context }: { context: AccountContext }) {
   }
 
   return (
-    <div className="max-w-6xl space-y-6">
+    <div className="mx-auto w-full max-w-[880px] space-y-6">
       <PageHeading title="Hồ sơ cá nhân" description="Quản lý thông tin tài khoản và bảo mật." />
-      {/* Tách nhận diện khỏi form; hai vùng vẫn dùng cùng user của phiên và không tạo thêm request ghi. */}
-      <div className="grid items-start gap-5 lg:grid-cols-[260px_minmax(0,1fr)]">
-        <div className="space-y-4">
-          <Card><AccountAvatarEditor userId={user.userId} name={user.fullName||user.userName} email={user.email} subtitle={context.systemAdmin?'Quản trị viên hệ thống':'Người dùng'}/></Card>
-          <div className="space-y-3 px-1 text-sm">
-            {invitationReturn && <Link className="block text-[#0052cc] hover:underline" href={invitationReturn}>Quay lại lời mời</Link>}
-            <Link className="block text-[#0052cc] hover:underline" href="/app/account/project-invitations">Lời mời dự án</Link>
-          </div>
-        </div>
-        <div className="min-w-0 space-y-5">
-        <Card title="Thông tin cá nhân" icon={<UserRound/>}>
-          <form className="space-y-4" onSubmit={saveProfile}>
-            <Field label="Tên người dùng" layout="row" required>{(props) => (
+      {/* Một trang hồ sơ liền mạch: nhận diện rồi thông tin và bảo mật; không đổi handler hoặc khóa phiên. */}
+      <div className="overflow-hidden rounded-md border border-[#e0e4ea] bg-white">
+        <div className="border-b border-[#edf0f3] p-5 sm:p-7"><AccountAvatarEditor userId={user.userId} name={user.fullName||user.userName} email={user.email} subtitle={context.systemAdmin?'Quản trị viên hệ thống':'Người dùng'}/></div>
+        <Card title="Thông tin cá nhân" icon={<UserRound/>} className="rounded-none border-0" bodyClassName="sm:p-7">
+          <form className="grid gap-5 sm:grid-cols-2" onSubmit={saveProfile}>
+            <Field label="Tên người dùng" required>{(props) => (
               <TextInput {...props} required maxLength={50} value={profile.userName} disabled={pending !== null || profileUncertain}
                 onChange={(event) => setDraft({ ...profile, userName: event.target.value })} />
             )}</Field>
-            <Field label="Họ và tên" layout="row">{(props) => (
+            <Field label="Họ và tên">{(props) => (
               <TextInput {...props} maxLength={100} value={profile.fullName} disabled={pending !== null || profileUncertain}
                 onChange={(event) => setDraft({ ...profile, fullName: event.target.value })} />
             )}</Field>
-            <Field label="Email đăng nhập" layout="row">{(props) => <TextInput {...props} value={user.email} readOnly />}</Field>
-            {profileError && <InlineAlert tone="error">{profileError}</InlineAlert>}
+            <Field label="Email đăng nhập" className="sm:col-span-2">{(props) => <TextInput {...props} value={user.email} readOnly />}</Field>
+            {profileError && <div className="sm:col-span-2"><InlineAlert tone="error">{profileError}</InlineAlert></div>}
             {profileUncertain && <Btn onClick={() => window.location.reload()}>Tải lại hồ sơ</Btn>}
-            <div className="flex flex-wrap justify-end gap-2 border-t border-[#e4e9f1] pt-4">
+            <div className="flex flex-wrap justify-end gap-2 pt-2 sm:col-span-2">
               <Btn type="submit" variant="primary" disabled={!dirty || pending !== null || profileUncertain}>{pending === 'profile' ? 'Đang lưu…' : 'Lưu hồ sơ'}</Btn>
               <Btn type="button" variant="subtle" disabled={!draft || pending !== null || profileUncertain} onClick={() => { setDraft(null); setProfileError(null); }}>Hủy</Btn>
             </div>
           </form>
         </Card>
-        <Card title="Đổi mật khẩu" icon={<ShieldCheck/>}>
-          <form className="space-y-4" onSubmit={savePassword}>
-            <p className="text-sm text-[#42526e]">Đổi mật khẩu sẽ kết thúc các phiên hiện tại của tài khoản.</p>
+        <Card title="Đổi mật khẩu" icon={<ShieldCheck/>} className="rounded-none border-0 border-t border-t-[#edf0f3]" bodyClassName="sm:p-7">
+          <form className="grid gap-5 sm:grid-cols-2" onSubmit={savePassword}>
+            <p className="text-sm text-[#5e6c84] sm:col-span-2">Đổi mật khẩu sẽ kết thúc các phiên hiện tại của tài khoản.</p>
             {([
               ['oldPassword', 'Mật khẩu hiện tại', 'current-password'],
               ['newPassword', 'Mật khẩu mới', 'new-password'],
               ['confirm', 'Nhập lại mật khẩu mới', 'new-password'],
             ] as const).map(([key, label, autocomplete]) => (
-              <Field key={key} label={label} layout="row" required error={fieldErrors[key]}>{(props) => (
+              <Field key={key} label={label} className={key==='oldPassword'?'sm:col-span-2 sm:max-w-[calc(50%-10px)]':undefined} required error={fieldErrors[key]}>{(props) => (
                 <TextInput {...props} type="password" required autoComplete={autocomplete} value={password[key]} disabled={pending !== null || profileUncertain}
                   onChange={(event) => setPassword({ ...password, [key]: event.target.value })} />
               )}</Field>
             ))}
-            {passwordError && <InlineAlert tone="error">{passwordError}</InlineAlert>}
-            <div className="flex justify-end border-t border-[#e4e9f1] pt-4"><Btn type="submit" variant="primary" disabled={pending !== null || profileUncertain}>{pending === 'password' ? 'Đang đổi mật khẩu…' : 'Đổi mật khẩu'}</Btn></div>
+            {passwordError && <div className="sm:col-span-2"><InlineAlert tone="error">{passwordError}</InlineAlert></div>}
+            <div className="flex justify-end pt-2 sm:col-span-2"><Btn type="submit" variant="primary" disabled={pending !== null || profileUncertain}>{pending === 'password' ? 'Đang đổi mật khẩu…' : 'Đổi mật khẩu'}</Btn></div>
           </form>
         </Card>
-        </div>
+      </div>
+      <div className="flex flex-wrap gap-4 text-sm">
+        {invitationReturn && <Link className="text-[#0052cc] hover:underline" href={invitationReturn}>Quay lại lời mời</Link>}
+        <Link className="text-[#0052cc] hover:underline" href="/app/account/project-invitations">Lời mời dự án</Link>
       </div>
     </div>
   );

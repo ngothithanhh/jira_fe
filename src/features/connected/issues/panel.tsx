@@ -3,6 +3,7 @@ import {ConnectedAvatar} from '../avatars/avatar';
 import {priorityLabel} from '../display-labels';
 import {PriorityBadge} from '../display-badges';
 import {SelectField} from '@/components/project-ui/select-field';
+import {STATUS_STYLES} from '@/components/project-ui/theme';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Btn, Field, InlineAlert, Modal, TextArea, TextInput } from '@/components/project-ui/kit';
@@ -119,6 +120,8 @@ function IssueEditor({ projectId, issue, refs, onClose, reload, onBusy, readFail
     queryFn:({signal}) => connectedRequest<StatusDto[]>(`workflows/allowed-transitions?currentStatusId=${issue.statusId}`,{signal}) });
   const destination = target && transitions.data?.some((s) => String(s.statusId) === target) ? target : '';
   const invalidTransition = !!target && (!destination || transitions.isError);
+  // Màu của nút dùng nhóm trạng thái theo ID; lựa chọn không còn hợp lệ trở về màu trung tính, không đổi workflow.
+  const selectedCategory=target?transitions.data?.find(s=>String(s.statusId)===target)?.statusCategory:refs.statuses.find(s=>s.statusId===issue.statusId)?.statusCategory;
   function resetDraft(snapshot: IssueDto) {
     const fresh = draftOf(snapshot);
     const currentAssignee = String(snapshot.assigneeId ?? '');
@@ -167,7 +170,7 @@ function IssueEditor({ projectId, issue, refs, onClose, reload, onBusy, readFail
       <Field label="Người phụ trách">{p=><ConnectedEntityPicker {...p} kind="members" projectId={projectId} label="Người phụ trách" value={assignee}
         selectedLabel={issue.assigneeName||undefined} onValueChange={setAssignee} disabled={!canEdit||busy} special={[{value:'',label:'Chưa phân công'}]}/>}</Field>
       {canEdit && <div className="space-y-2">
-        <Field label="Chuyển trạng thái">{(p) => <SelectField {...p} value={target} disabled={busy || transitions.isFetching || transitions.isError}
+        <Field label="Chuyển trạng thái">{(p) => <SelectField {...p} className={selectedCategory&&!invalidTransition?STATUS_STYLES[selectedCategory]:undefined} value={target} disabled={busy || transitions.isFetching || transitions.isError}
           onValueChange={nextValue=>setTarget(nextValue)}>
           <option value="">Giữ trạng thái hiện tại</option>
           {target && !destination && <option value={target} disabled>Trạng thái đã chọn không còn khả dụng</option>}

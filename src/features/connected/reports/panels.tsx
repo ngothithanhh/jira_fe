@@ -1,4 +1,4 @@
-import {Target,CircleCheck,Clock,ListChecks,CircleAlert} from 'lucide-react';
+import {Target,CircleCheck,Clock,ListChecks,CircleAlert,Flag,CalendarDays} from 'lucide-react';
 import {MetricCard} from '@/components/project-ui/metric-card';
 import {BurndownChart} from './burndown-chart';
 import { Card, EmptyState, InlineAlert, tableClass, tdClass, thClass } from '@/components/project-ui/kit';
@@ -16,41 +16,39 @@ function reportTime(value: string | null) {
   return date.split('-').reverse().join('/') + (time ? ' ' + time.slice(0,5) : '');
 }
 
-/** Snapshot lấy nguyên giá trị BE chốt; thiếu dữ liệu hiển thị rõ, không dùng số liệu hiện tại bù vào. */
-function SnapshotCard({title,value,count,tone}:{title:string;value:number|null;count:number|null;tone:'blue'|'green'}){
-  // Chỉ dùng sắc xanh hoàn thành khi đã có giá trị chốt; snapshot chưa có dữ liệu dùng màu trung tính.
-  return <Card title={title} icon={tone==='green'?<CircleCheck/>:<Target/>} tone={value===null?'neutral':tone}><dl className="grid grid-cols-2 gap-4 divide-x divide-[#e4e9f1]">
-    <div><dt className="text-xs text-[#44546f]">Điểm</dt><dd className={`mt-2 break-words ${value===null?'text-sm text-[#5e6c84]':'text-2xl font-semibold tabular-nums '+(tone==='green'?'text-[#216e4e]':'text-[#0052cc]')}`}>{points(value)}</dd></div>
-    <div className="pl-4"><dt className="text-xs text-[#44546f]">Công việc</dt><dd className={count===null?'mt-2 text-sm text-[#5e6c84]':'mt-2 text-2xl font-semibold tabular-nums text-[#172b4d]'}>{points(count)}</dd></div>
-  </dl></Card>;
+/** Metadata nằm cạnh bộ chọn; ngày giữ giờ lịch của BE, trạng thái không suy theo tên sprint. */
+export function SprintMetadata({sprint}:{sprint:ReportSprint}){
+  const state={FUTURE:'Chưa bắt đầu',ACTIVE:'Đang chạy',CLOSED:'Đã đóng'}[sprint.state];
+  return <div className="flex min-w-0 flex-wrap items-center gap-3 text-xs text-[#5e6c84]"><span className={`rounded px-2 py-1 font-semibold ${sprint.state==='CLOSED'?'bg-[#dcfff1] text-[#216e4e]':sprint.state==='ACTIVE'?'bg-[#e9f2ff] text-[#0052cc]':'bg-[#f1f2f4] text-[#44546f]'}`}>{state}</span><span className="flex items-center gap-2"><CalendarDays size={16} aria-hidden="true"/>{reportTime(sprint.startDate)} – {reportTime(sprint.endDate)}</span></div>;
 }
 
 /** Chỉ thay phân cấp trình bày: dữ liệu hiện tại và snapshot lịch sử giữ nguyên nguồn/điều kiện null. */
 export function SummaryPanel({ sprint, data }: { sprint: ReportSprint; data: Summary }) {
   const { current } = data;
-  const state={FUTURE:'Chưa bắt đầu',ACTIVE:'Đang chạy',CLOSED:'Đã đóng'}[data.state];
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-[#42526e]">
-        <div className="flex min-w-0 flex-wrap items-center gap-3"><strong className="break-words text-[#172b4d]">{sprint.sprintName}</strong><span className={`rounded-[3px] px-2 py-1 text-xs ${data.state==='CLOSED'?'bg-[#e3fcef] text-[#216e4e]':'bg-[#e9f2ff] text-[#0747a6]'}`}>{state}</span></div>
-        <p>{reportTime(sprint.startDate)} – {reportTime(sprint.endDate)}</p>
-      </div>
       <section aria-label="Số liệu hiện tại" className="space-y-3">
-        <h2 className="text-sm font-semibold text-[#172b4d]">Số liệu hiện tại</h2>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <MetricCard label="Tổng điểm" icon={<Target/>} value={points(current.totalPoints)} detail="điểm" tone="blue"/>
-          <MetricCard label="Điểm còn lại" icon={<Clock/>} tone="blue" value={points(current.remainingPoints)} detail="điểm"/>
-          <MetricCard label="Tổng số việc" icon={<ListChecks/>} tone="blue" value={points(current.issueCount)} detail="công việc"/>
-          <MetricCard label="Việc chưa xong" icon={<CircleAlert/>} value={points(current.remainingCount)} detail="công việc" tone={current.remainingCount>0?'red':'neutral'}/>
+        <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-semibold text-[#172b4d]">Số liệu hiện tại</h2><span className="text-xs text-[#5e6c84]">Công việc đang thuộc sprint</span></div>
+        <div className="grid grid-cols-2 gap-y-5 rounded-md border border-[#e0e4ea] bg-white py-5 xl:grid-cols-4 [&>div]:rounded-none [&>div]:border-0 [&>div]:px-5 [&>div]:py-0 [&>div:nth-child(odd)]:border-r xl:[&>div:not(:last-child)]:border-r">
+          <MetricCard label="Tổng điểm" icon={<Target/>} value={points(current.totalPoints)} detail="điểm"/>
+          <MetricCard label="Điểm còn lại" icon={<Clock/>} value={points(current.remainingPoints)} detail="điểm"/>
+          <MetricCard label="Tổng số việc" icon={<ListChecks/>} value={points(current.issueCount)} detail="công việc"/>
+          <MetricCard label="Việc chưa xong" icon={<CircleAlert/>} value={points(current.remainingCount)} detail="công việc"/>
         </div>
         {current.invalidEstimateCount > 0 && <p className="text-sm text-[#974f0c]">{current.invalidEstimateCount} công việc có estimate không hợp lệ.</p>}
       </section>
       <section aria-label="Số liệu chốt theo sprint" className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-semibold text-[#172b4d]">Số liệu chốt theo sprint</h2><span className="text-xs text-[#5e6c84]">Cam kết và kết quả theo mốc sprint</span></div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <SnapshotCard title="Cam kết lúc bắt đầu" value={data.baselineAvailable?data.committedPoints:null} count={data.baselineAvailable?data.committedCount:null} tone="blue"/>
-          <SnapshotCard title="Hoàn thành khi đóng" value={data.completedPoints} count={data.completedCount} tone="green"/>
-        </div>
+        {/* So sánh cùng một chỉ số trên một hàng; thiếu snapshot vẫn là null, không lấy live totals thay vào. */}
+        <Card title="Số liệu chốt theo sprint" icon={<Flag/>}>
+          <p className="mb-4 text-xs text-[#5e6c84]">Cam kết và kết quả được ghi nhận lúc bắt đầu và đóng sprint.</p>
+          <table className={tableClass}>
+            <thead><tr><th scope="col" className={thClass}>Chỉ số</th><th scope="col" className={thClass}><span className="inline-flex items-center gap-2"><Target size={16} aria-hidden="true"/>Lúc bắt đầu</span></th><th scope="col" className={thClass}><span className="inline-flex items-center gap-2"><CircleCheck size={16} aria-hidden="true"/>Khi đóng sprint</span></th></tr></thead>
+            <tbody>{[
+              {label:'Điểm công việc',before:data.baselineAvailable?data.committedPoints:null,after:data.completedPoints},
+              {label:'Số công việc',before:data.baselineAvailable?data.committedCount:null,after:data.completedCount},
+            ].map(row=><tr key={row.label}><th scope="row" className={`${tdClass} font-medium text-[#44546f]`}>{row.label}</th><td className={`${tdClass} ${row.before===null?'text-sm text-[#5e6c84]':'text-xl font-semibold tabular-nums'}`}>{points(row.before)}</td><td className={`${tdClass} ${row.after===null?'text-sm text-[#5e6c84]':'text-xl font-semibold tabular-nums text-[#216e4e]'}`}>{points(row.after)}</td></tr>)}</tbody>
+          </table>
+        </Card>
         {!data.baselineAvailable && <p className="text-sm text-[#42526e]">Sprint thiếu snapshot lúc bắt đầu.</p>}
         {data.completedPoints === null && <p className="text-sm text-[#42526e]">{data.state==='CLOSED'?'Sprint đã đóng nhưng thiếu snapshot hoàn thành.':'Số điểm hoàn thành được chốt khi đóng sprint.'}</p>}
       </section>

@@ -9,6 +9,6 @@ export function MetricCard({label,value,detail,href,tone='neutral',icon,classNam
   const palette=SURFACE_TONES[tone];
   const classes=cn(CARD_SURFACE,'block p-4 sm:p-5',palette.border,palette.surface,href&&'hover:border-[#0052cc] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4c9aff]',className);
   // Nhãn vẫn là tên của metric/link; icon chỉ tăng khả năng nhận diện, không thay số hoặc cách điều hướng.
-  const content=<dl><dt className="flex items-center gap-3 text-xs font-medium text-[#44546f]">{icon&&<SectionIcon tone={tone}>{icon}</SectionIcon>}<span>{label}</span></dt><dd className={cn('mt-3 break-words text-2xl font-semibold leading-8 tabular-nums',palette.text)}>{value??'—'}</dd>{detail!=null&&<dd className="mt-2 text-xs text-[#5e6c84]">{detail}</dd>}</dl>;
+  const content=<dl><dt className="flex items-center gap-2 text-xs font-medium text-[#5e6c84]">{icon&&<SectionIcon tone={tone}>{icon}</SectionIcon>}<span>{label}</span></dt><dd className={cn('mt-4 break-words text-[28px] font-semibold leading-9 tabular-nums',palette.text)}>{value??'—'}</dd>{detail!=null&&<dd className="mt-2 text-xs text-[#5e6c84]">{detail}</dd>}</dl>;
   return href?<Link href={href} className={classes}>{content}</Link>:<div className={classes}>{content}</div>;
 }

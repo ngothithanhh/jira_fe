@@ -11,7 +11,7 @@ import { useSession } from '../session';
 import { useConnectedProject } from '../projects/queries';
 import { ConnectedEntityPicker } from '../lookups/picker';
 import { useProjectVelocity, useReportSprintDetail, useReportSprintSelection, useSprintBurndown, useSprintSummary, type ReportSprint } from './queries';
-import { BurndownPanel, SummaryPanel, VelocityPanel } from './panels';
+import { BurndownPanel, SummaryPanel, SprintMetadata, VelocityPanel } from './panels';
 
 type Tab = 'summary' | 'burndown' | 'velocity';
 type ProjectSelection = { userId: number; projectId: number };
@@ -77,13 +77,20 @@ function SprintReports({ userId,projectId,tab,requestedSprintId }:ProjectSelecti
   return <QueryContent query={sprints}>{data=>{
     const selected=requestedSprintId===null?data.items[0]:data.selected;
     const sprint:ReportSprint|undefined=selected?{sprintId:selected.id,projectId,sprintName:selected.label,state:selected.state as ReportSprint['state'],startDate:null,endDate:null}:undefined;
-    return <div className="space-y-4"><div className="flex flex-col gap-3 rounded-[3px] border border-[#e4e9f1] bg-white p-4 sm:flex-row sm:items-center sm:p-5"><label htmlFor="report-sprint" className="text-sm font-medium">Sprint</label>
-      <div className="w-full min-w-0 sm:max-w-sm"><ConnectedEntityPicker id="report-sprint" kind="sprints" state="STARTED" projectId={projectId} label="Sprint" value={requestedSprintId??String(sprint?.sprintId??'')} onValueChange={id=>replaceSelection('sprintId',id)}/></div>
+    return <div className="space-y-6"><div className="flex flex-wrap items-center justify-between gap-4"><div className="flex w-full min-w-0 flex-wrap items-center gap-3 sm:w-auto"><label htmlFor="report-sprint" className="text-xs font-medium text-[#5e6c84]">Sprint</label>
+      <div className="w-full min-w-0 sm:w-72"><ConnectedEntityPicker id="report-sprint" kind="sprints" state="STARTED" projectId={projectId} label="Sprint" value={requestedSprintId??String(sprint?.sprintId??'')} onValueChange={id=>replaceSelection('sprintId',id)}/></div></div>
+      {sprint&&<ReportMetadata userId={userId} projectId={projectId} sprint={sprint}/>}
     </div>
     {!sprint?(requestedSprintId===null?<EmptyState title="Chưa có sprint đã bắt đầu"/>:<InlineAlert tone="warning">Sprint trên URL không khả dụng cho dự án này. Vui lòng chọn sprint.</InlineAlert>)
       :tab==='summary'?<SprintSummary userId={userId} projectId={projectId} sprint={sprint}/>:<SprintBurndown userId={userId} projectId={projectId} sprint={sprint}/>}
     </div>;
   }}</QueryContent>;
+}
+
+/** Dùng chung cache detail với báo cáo bên dưới; metadata chỉ đọc sprint đã được bộ chọn kiểm đúng project. */
+function ReportMetadata({userId,projectId,sprint}:SprintSelection){
+  const detail=useReportSprintDetail(userId,projectId,sprint.sprintId);
+  return <QueryContent query={detail}>{actual=><SprintMetadata sprint={actual}/>}</QueryContent>;
 }
 
 function SprintSummary({ userId, projectId, sprint }: SprintSelection) {

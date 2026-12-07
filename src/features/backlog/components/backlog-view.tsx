@@ -522,8 +522,8 @@ export function BacklogView({
                           {completed}/{group.issues.length} hoàn thành
                         </span>
                         <div role="progressbar" aria-label={'Tiến độ '+group.name} aria-valuenow={Math.round(completed/group.issues.length*100)} aria-valuemin={0} aria-valuemax={100} title={completed+' hoàn thành / '+group.issues.length+' công việc'} className="flex h-2.5 max-w-[240px] flex-1 overflow-hidden rounded-full bg-[#dcdfe4]">
-                          <span className="bg-[#216e4e]" style={{width:completed/group.issues.length*100+'%'}}/>
-                          <span className="bg-[#0052cc]" style={{width:group.issues.filter(i=>i.statusCategory==='IN_PROGRESS').length/group.issues.length*100+'%'}}/>
+                          <span aria-hidden="true" className="bg-[#22a06b]" style={{width:completed/group.issues.length*100+'%'}}/>
+                          <span aria-hidden="true" className="bg-[#0c66e4]" style={{width:group.issues.filter(i=>i.statusCategory==='IN_PROGRESS').length/group.issues.length*100+'%'}}/>
                         </div>
                       </div>
                     )}

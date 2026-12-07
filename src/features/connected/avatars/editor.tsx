@@ -57,12 +57,11 @@ export function AccountAvatarEditor({userId,name,subtitle,email}:{userId:number;
       }
     }finally{mutationState.finish(userId);if(current())setBusy(false);}
   }
-  // Bố cục nhận diện đứng riêng; hộp gỡ chỉ giữ tiêu đề/nút và lỗi cần xử lý, không thêm mô tả thừa.
+  // Avatar, danh tính và nút cùng một hàng trên desktop; hộp gỡ và các kiểm tra version giữ nguyên.
   const src=draft?.image??(!query.isError?query.data?.avatarBase64:null);
-  return <div className="space-y-4"><div className="flex flex-col items-center gap-3 text-center"><Avatar name={name} size={64} src={src}/><div className="min-w-0"><h2 className="break-words font-semibold">{name}</h2><p className="mt-1 text-sm text-[#44546f] break-words">{email}</p><p className="mt-2 text-xs text-[#0052cc]">{subtitle}</p></div></div>
+  return <div className="flex flex-wrap items-center gap-4"><Avatar name={name} size={64} src={src}/><div className="min-w-0 flex-1 basis-40"><h2 className="break-words text-base font-semibold">{name}</h2><p className="mt-1 break-words text-sm text-[#5e6c84]">{email}</p><span className="mt-2 inline-block rounded bg-[#f1f2f4] px-2 py-0.5 text-xs text-[#44546f]">{subtitle}</span></div>
     <input ref={input} type="file" accept="image/jpeg,image/png" className="sr-only" tabIndex={-1} aria-label="Chọn ảnh đại diện" onChange={event=>void choose(event.target.files?.[0])}/>
-    <div className="flex flex-wrap justify-center gap-2"><Btn disabled={locked||!query.data||query.isError} onClick={()=>input.current?.click()}>Đổi ảnh</Btn>{draft&&<><Btn variant="primary" disabled={locked||stale||query.isError} onClick={()=>void submit()}>Lưu ảnh</Btn><Btn disabled={locked} onClick={()=>{selection.current++;setDraft(null);setError('');}}>Hủy ảnh</Btn></>}{query.data?.avatarBase64&&!draft&&<Btn variant="subtle" disabled={locked||query.isError} onClick={()=>{setError('');setRemoving(query.data!.version);}}>Gỡ ảnh</Btn>}</div>
-    <p className="text-center text-xs text-[#44546f]">JPG/PNG tối đa 2 MB.</p>
+    <div className="flex flex-wrap items-center gap-2 sm:max-w-[240px] sm:justify-end"><Btn disabled={locked||!query.data||query.isError} onClick={()=>input.current?.click()}>Đổi ảnh</Btn>{draft&&<><Btn variant="primary" disabled={locked||stale||query.isError} onClick={()=>void submit()}>Lưu ảnh</Btn><Btn disabled={locked} onClick={()=>{selection.current++;setDraft(null);setError('');}}>Hủy ảnh</Btn></>}{query.data?.avatarBase64&&!draft&&<Btn variant="subtle" disabled={locked||query.isError} onClick={()=>{setError('');setRemoving(query.data!.version);}}>Gỡ ảnh</Btn>}<p className="w-full text-xs text-[#5e6c84] sm:text-right">JPG/PNG tối đa 2 MB.</p></div>
     {(busy||processing)&&<p role="status" className="text-sm">{processing?'Đang xử lý ảnh…':'Đang lưu ảnh…'}</p>}
     {stale&&<InlineAlert tone="error">Ảnh đã được thay đổi ở nơi khác. Hủy bản nháp để chọn lại với phiên bản mới.</InlineAlert>}
     {(error||query.error)&&removing===null&&<InlineAlert tone="error">{error||query.error?.message}</InlineAlert>}

@@ -39,7 +39,7 @@ import { cn } from '@/lib/utils';
  */
 
 export {FONT} from './theme';
-import {FONT,CARD_SURFACE,SURFACE_TONES,type SurfaceTone} from './theme';
+import {FONT,CARD_SURFACE,STATUS_STYLES,type SurfaceTone} from './theme';
 import {SectionIcon} from './section-icon';
 import {SelectField} from './select-field';
 
@@ -188,11 +188,7 @@ export function Avatar({ name, src, size = 24, title }: { name: string | null; s
   );
 }
 
-const categoryClass = {
-  TO_DO: 'bg-[#dfe1e6] text-[#42526e]',
-  IN_PROGRESS: 'bg-[#deebff] text-[#0747a6]',
-  DONE: 'bg-[#e3fcef] text-[#006644]',
-};
+const categoryClass = STATUS_STYLES;
 /** Màu theo category và luôn kèm chữ, không chỉ dựa vào màu. */
 export function StatusLozenge({ name, category, className }: { name: string; category: keyof typeof categoryClass; className?: string }) {
   return (
@@ -494,7 +490,7 @@ export function TabBar<T extends string>({ tabs, value, onChange, label }: { tab
           data-tab={tab.value}
           className={cn(
             'shrink-0 whitespace-nowrap border-b-[3px] px-2 py-2.5 text-sm font-medium focus-visible:outline-offset-[-3px] disabled:opacity-40',
-            value === tab.value ? 'border-[#0052cc] bg-[#dce9ff] font-semibold text-[#0052cc]' : 'border-transparent text-[#42526e] hover:border-[#c1c7d0]',
+            value === tab.value ? 'border-[#0052cc] font-semibold text-[#0052cc]' : 'border-transparent text-[#42526e] hover:border-[#c1c7d0]',
           )}
         >
           {tab.label}
@@ -508,14 +504,13 @@ export const tableClass = 'w-full border-collapse text-left text-sm text-[#172b4
 export const thClass = 'whitespace-nowrap border-b-2 border-[#dfe1e6] px-3 py-3 text-xs font-semibold text-[#44546f]';
 export const tdClass = 'border-b border-[#ebecf0] px-3 py-2.5 align-middle';
 
-/** Card dùng màu/icon caller cấp để nhận diện khối; không tự suy trạng thái nghiệp vụ hoặc gọi API. */
-export function Card({ title, children, action, className, bodyClassName,icon,tone='blue' }: { title?: string; children: ReactNode; action?: ReactNode; className?: string; bodyClassName?: string;icon?:ReactNode;tone?:SurfaceTone }) {
-  const palette=SURFACE_TONES[tone];
+/** Khối dữ liệu dùng mặt trắng và icon cạnh nhãn; tone không nhuộm cả thẻ, dữ liệu/lỗi vẫn do caller quản lý. */
+export function Card({ title, children, action, className, bodyClassName,icon,tone='neutral' }: { title?: string; children: ReactNode; action?: ReactNode; className?: string; bodyClassName?: string;icon?:ReactNode;tone?:SurfaceTone }) {
   return (
-    <section className={cn(CARD_SURFACE,palette.border, className)}>
+    <section className={cn(CARD_SURFACE, className)}>
       {title && (
-        <div className={cn('flex items-center justify-between gap-2 border-b px-4 py-3 sm:px-5',palette.border,palette.header)}>
-          <h2 className={cn('flex min-w-0 items-center gap-3 text-sm font-semibold',palette.text)}>{icon&&<SectionIcon tone={tone}>{icon}</SectionIcon>}<span>{title}</span></h2>
+        <div className="flex items-center justify-between gap-3 px-4 pb-0 pt-5 sm:px-5">
+          <h2 className={cn('flex min-w-0 items-center gap-2 text-sm font-semibold',tone==='red'?'text-[#bf2600]':'text-[#172b4d]')}>{icon&&<SectionIcon tone={tone}>{icon}</SectionIcon>}<span>{title}</span></h2>
           {action}
         </div>
       )}

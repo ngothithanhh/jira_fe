@@ -1,11 +1,11 @@
-/* Chỉ áp dụng cho màn thật. Token giữ sắc xanh quen thuộc, tách rõ nền trang và bề mặt dữ liệu. */
+/* Nền trung tính theo prototype đã duyệt; giữ xanh cho hành động, trạng thái và dữ liệu cần nhấn. */
 .connected-shell {
   --app-primary: #0052cc;
-  --app-background: #f2f6ff;
+  --app-background: #f7f8fa;
   --app-surface: #ffffff;
-  --app-text: #122c5c;
+  --app-text: #172b4d;
   --app-muted: #44546f;
-  --app-border: #cbd9ee;
+  --app-border: #e0e4ea;
   --app-danger: #c9372c;
   background: var(--app-background);
   color: var(--app-text);

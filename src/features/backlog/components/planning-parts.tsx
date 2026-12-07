@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Bug, Check, Circle, SquareCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import {STATUS_STYLES} from '@/components/project-ui/theme';
 import type { PlanningIssue } from '../types';
 
 export const primaryAction =
@@ -53,11 +54,7 @@ export function Status({ issue }: { issue: PlanningIssue }) {
     <span
       className={cn(
         'max-w-[150px] truncate rounded-[3px] px-1.5 py-0.5 text-xs font-semibold',
-        completed
-          ? 'bg-[#e3fcef] text-[#006644]'
-          : active
-            ? 'bg-[#deebff] text-[#0747a6]'
-            : 'bg-[#dfe1e6] text-[#42526e]',
+        STATUS_STYLES[completed?'DONE':active?'IN_PROGRESS':'TO_DO'],
       )}
     >
       {issue.status}
