@@ -1,0 +1,29 @@
+/* Chỉ áp dụng cho màn thật. Token giữ sắc xanh quen thuộc, tách rõ nền trang và bề mặt dữ liệu. */
+.connected-shell {
+  --app-primary: #0052cc;
+  --app-background: #f6f8fa;
+  --app-surface: #ffffff;
+  --app-text: #172b4d;
+  --app-muted: #44546f;
+  --app-border: #dcdfe4;
+  --app-danger: #c9372c;
+  background: var(--app-background);
+  color: var(--app-text);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.connected-shell table { background: var(--app-surface); }
+.connected-shell :focus-visible { outline: 2px solid var(--app-primary); outline-offset: 3px; }
+.connected-shell .page-header { margin-bottom: 24px; }
+.connected-shell .page-header h1 { font-size: 24px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.connected-shell .page-header nav { color: var(--app-muted); }
+.connected-shell .page-header-actions { gap: 8px; }
+.connected-shell .page-header-actions > * { min-height: 36px; }
+.connected-shell .app-sidebar { background: var(--app-surface); border-color: var(--app-border); }
+@media (max-width: 639px) {
+  .connected-shell .page-header h1 { font-size: 22px; }
+  .connected-shell .page-header-actions { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .connected-shell *, .connected-shell *::before, .connected-shell *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

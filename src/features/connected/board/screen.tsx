@@ -1,10 +1,11 @@
 'use client';
+import {ProjectPageHeader as PageHeading} from '../projects/page-header';
 import {useRef,useState} from 'react';
 import {useParams,usePathname,useRouter,useSearchParams} from 'next/navigation';
 import {useQueryClient} from '@tanstack/react-query';
 import {DragDropContext,Draggable,Droppable,type DropResult} from '@hello-pangea/dnd';
 import {AlertTriangle,ChevronDown,MoreHorizontal,Plus,RefreshCw,Settings2} from 'lucide-react';
-import {Avatar,Btn,EmptyState,Field,InlineAlert,LinkBtn,Modal,PageHeading,PointsBadge,SelectInput,TextInput} from '@/components/project-ui/kit';
+import {Avatar,Btn,EmptyState,Field,InlineAlert,LinkBtn,Modal,PointsBadge,SelectInput,TextInput} from '@/components/project-ui/kit';
 import {DropdownMenu,DropdownMenuContent,DropdownMenuItem,DropdownMenuTrigger} from '@/components/ui/dropdown-menu';
 import {completeConnectedMutation,connectedRequest} from '../client';
 import {projectIdFromRoute} from '../projects/model';

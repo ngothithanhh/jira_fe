@@ -1,8 +1,9 @@
 'use client';
+import {ProjectPageHeader as PageHeading} from '../projects/page-header';
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { CornerDownRight, ListChecks, Plus, RefreshCw } from 'lucide-react';
-import { Btn, EmptyState, InlineAlert, PageHeading, Pagination, SelectInput, TextInput, Avatar, StatusLozenge } from '@/components/project-ui/kit';
+import { Btn, EmptyState, InlineAlert, Pagination, SelectInput, TextInput, Avatar, StatusLozenge } from '@/components/project-ui/kit';
 import { BacklogView } from '@/features/backlog/components/backlog-view';
 import { IssueChildrenToggle } from '@/features/backlog/components/issue-children-toggle';
 import { issueHierarchy, orderedPlanning, visibleIssueRows } from '@/features/backlog/model';
@@ -148,9 +149,9 @@ function PlanningScreen({projectId}:{projectId:number}) {
   }
   return <>
     {error && <div className="mb-4"><InlineAlert tone="error">{error.message} Dữ liệu đang hiển thị là lần tải trước. <Btn onClick={() => { void refs.refetch(); void planning.refetch(); }}>Thử lại</Btn></InlineAlert></div>}
-    <div className="mb-3 flex justify-end"><Btn disabled={planning.isFetching || busy} onClick={() => { void refs.refetch(); void planning.refetch(); }}><RefreshCw />Tải lại</Btn></div>
     {(write.error || localError || sprintWrite.uncertain && !sprintDialog) && <div className="mb-4"><InlineAlert tone="error">{write.error || localError || sprintWrite.error || 'Chưa xác nhận được kết quả sửa hoặc xóa sprint. Hãy tải lại trang.'}</InlineAlert></div>}
     <BacklogView data={planning.data} actions={safeActions} busy={busy} writeDisabled={!!error} showLocalErrors={false} onOpenIssue={setSelected}
+      header={<PageHeading title="Backlog" description="Lập kế hoạch sprint và sắp xếp công việc." actions={<><Btn disabled={planning.isFetching||busy} onClick={()=>{void refs.refetch();void planning.refetch();}}><RefreshCw/>Tải lại</Btn>{permitted('CREATE_ISSUE')&&<Btn variant="primary" disabled={busy||!!error||!planning.data.issueTypes.length} onClick={()=>setCreate(true)}><Plus/>Tạo công việc</Btn>}</>}/>}
       moveScope={actor+':'+projectId}
       renderAssigneeFilter={(value,onChange)=><ConnectedEntityPicker className="w-full sm:w-64" kind="members" projectId={projectId} label="Lọc người phụ trách" value={value} onValueChange={onChange}
         special={[{value:'',label:'Mọi người phụ trách'},{value:'__none',label:'Chưa phân công'}]}/>}

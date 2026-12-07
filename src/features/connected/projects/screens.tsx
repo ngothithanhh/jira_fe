@@ -1,4 +1,5 @@
 'use client';
+import {ProjectPageHeader as PageHeading} from './page-header';
 
 import Link from 'next/link';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
@@ -6,7 +7,7 @@ import { useParams, usePathname, useRouter } from 'next/navigation';
 import { useMutation } from '@tanstack/react-query';
 import { Home, MoreHorizontal, Settings2, ListChecks, ListTodo, Columns3, Users, ChartNoAxesCombined } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { Btn, Card, TabBar, FONT, InlineAlert, PageHeading, StateView } from '@/components/project-ui/kit';
+import { Btn, Card, TabBar, FONT, InlineAlert, StateView } from '@/components/project-ui/kit';
 import { ProjectFields, ProjectsListView, type ProjectDraft, type ProjectListItem } from '@/components/project-ui/project-views';
 import { completeConnectedMutation, connectedMutation, ConnectedError } from '../client';
 import { useSession } from '../session';
@@ -88,7 +89,7 @@ export function ConnectedProjectSettings() {
   const params = useParams<{ projectId: string }>();
   const { data } = useConnectedProject(projectIdFromRoute(params.projectId));
   const [tab,setTab]=useState<'info'|'types'|'workflow'>('info');
-  return data ? <div className="space-y-5"><TabBar label="Cài đặt dự án" tabs={[{value:'info',label:'Thông tin'},{value:'types',label:'Loại công việc'},{value:'workflow',label:'Workflow'}]} value={tab} onChange={setTab}/><div hidden={tab!=='info'}><ProjectSettingsForm key={data.project.projectId} project={data.project} canEdit={data.context.projectPermissions.includes('UPDATE_PROJECT')} canDelete={data.context.projectPermissions.includes('DELETE_PROJECT')} /></div>{tab==='types'&&<ProjectTypeSettings projectId={data.project.projectId}/ >}{tab==='workflow'&&<WorkflowScreen readOnly/>}</div> : null;
+  return data ? <div className="space-y-5"><PageHeading title="Cài đặt dự án" description="Thông tin, loại công việc và quy tắc của dự án."/><TabBar label="Cài đặt dự án" tabs={[{value:'info',label:'Thông tin'},{value:'types',label:'Loại công việc'},{value:'workflow',label:'Workflow'}]} value={tab} onChange={setTab}/><div hidden={tab!=='info'}><ProjectSettingsForm key={data.project.projectId} project={data.project} canEdit={data.context.projectPermissions.includes('UPDATE_PROJECT')} canDelete={data.context.projectPermissions.includes('DELETE_PROJECT')} /></div>{tab==='types'&&<ProjectTypeSettings projectId={data.project.projectId}/ >}{tab==='workflow'&&<WorkflowScreen readOnly/>}</div> : null;
 }
 
 /** Form thông tin dùng fields đã duyệt; chỉ tên/mô tả được ghi, lead/key giữ read-only theo API thật. */
@@ -119,7 +120,7 @@ function ProjectSettingsForm({ project, canEdit, canDelete }: { project: Project
     catch { /* Giữ bản nháp và lỗi mutation để người dùng quyết định thử lại. */ }
     finally { submitting.current = false; setBusy(false); }
   }
-  return <div className="max-w-2xl space-y-6"><PageHeading title="Cài đặt dự án" breadcrumbs={[{ label: 'Dự án', href: '/app/projects' }, { label: project.projectKey, href: `/app/projects/${project.projectId}/overview` }, { label: 'Thông tin' }]} />
+  return <div className="max-w-2xl space-y-6">
     {!canEdit && <InlineAlert tone="info">Bạn chỉ được xem thông tin dự án.</InlineAlert>}
     <form className="space-y-4" onSubmit={submit}>
       {save.isError && <InlineAlert tone="error">{save.error.message}</InlineAlert>}

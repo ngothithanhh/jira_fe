@@ -1,7 +1,8 @@
 'use client';
+import {ProjectPageHeader as PageHeading} from '../projects/page-header';
 import {useState} from 'react';
 import {useParams} from 'next/navigation';
-import {Btn,Field,InlineAlert,Modal,TextInput,SelectInput,PageHeading,StateView,tableClass,thClass,tdClass} from '@/components/project-ui/kit';
+import {Btn,Field,InlineAlert,Modal,TextInput,SelectInput,StateView,tableClass,thClass,tdClass} from '@/components/project-ui/kit';
 import {useSession} from '../session';
 import {ConnectedError} from '../client';
 import {useAudit} from './queries';

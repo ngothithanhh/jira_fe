@@ -56,7 +56,7 @@ export function WorkflowScreen({readOnly=false}:{readOnly?:boolean}){
   const [creating,setCreating]=useState(false),[from,setFrom]=useState(''),[to,setTo]=useState(''),[removing,setRemoving]=useState<Rule|null>(null);
   const blocked=readOnly||write.busy||write.uncertain||gate.isError||!gate.data?.systemAdmin||rules.isError||statuses.isError;
   const close=()=>{if(!write.busy){setCreating(false);setRemoving(null);write.clearError();}};
-  return <div className="space-y-4"><PageHeading title="Workflow" description="Mỗi dòng cho phép chuyển từ trạng thái nguồn sang trạng thái đích. Các quy tắc dùng chung toàn hệ thống."
+  return <div className="space-y-4"><PageHeading level={readOnly?2:1} title="Workflow" description="Mỗi dòng cho phép chuyển từ trạng thái nguồn sang trạng thái đích. Các quy tắc dùng chung toàn hệ thống."
     actions={readOnly?(gate.data?.systemAdmin?<Link href="/app/admin/workflows" className="text-sm text-[#0052cc] underline">Quản trị workflow toàn hệ thống</Link>:undefined):<Btn variant="primary" disabled={blocked} onClick={()=>{write.clearError();setFrom('');setTo('');setCreating(true);}}>Thêm quy tắc</Btn>}/>
     <ReadError error={rules.error} retry={()=>void rules.refetch()}/><ReadError error={statuses.error} retry={()=>void statuses.refetch()}/>
     {rules.isPending?<p role="status">Đang tải workflow…</p>:<div className="overflow-x-auto"><table className={tableClass}><thead><tr><th className={thClass}>Từ trạng thái</th><th className={thClass}>Sang trạng thái</th>{!readOnly&&<th className={thClass}>Thao tác</th>}</tr></thead><tbody>{rules.data?.map(rule=><tr key={rule.ruleId}><td className={tdClass}>{rule.fromStatus.statusName}</td><td className={tdClass}>→ {rule.toStatus.statusName}</td>{!readOnly&&<td className={tdClass}><Btn variant="subtle" disabled={blocked} onClick={()=>{write.clearError();setRemoving(rule);}}>Xóa</Btn></td>}</tr>)}</tbody></table>{!rules.data?.length&&!rules.isError&&<p className="py-6 text-sm">Chưa có quy tắc chuyển trạng thái.</p>}</div>}
@@ -80,7 +80,7 @@ export function ProjectTypeSettings({projectId}:{projectId:number}){
   const blocked=!canEdit||project.isError||types.isError||assigned.isError||write.busy||write.uncertain;
   const available=types.data?.filter(t=>!assigned.data?.some(a=>a.issueTypeId===t.issueTypeId))||[];
   const close=()=>{if(!write.busy){setAdding(false);setRemoving(null);write.clearError();}};
-  return <div className="space-y-4"><PageHeading title="Loại công việc của dự án" description="Chọn loại được phép dùng khi tạo công việc và loại mặc định cho lần tạo tiếp theo." actions={canEdit?<Btn variant="primary" disabled={blocked||!available.length} onClick={()=>{write.clearError();setSelected('');setAdding(true);}}>Gán loại công việc</Btn>:undefined}/>
+  return <div className="space-y-4"><PageHeading level={2} title="Loại công việc của dự án" description="Chọn loại được phép dùng khi tạo công việc và loại mặc định cho lần tạo tiếp theo." actions={canEdit?<Btn variant="primary" disabled={blocked||!available.length} onClick={()=>{write.clearError();setSelected('');setAdding(true);}}>Gán loại công việc</Btn>:undefined}/>
     {!canEdit&&<InlineAlert>Bạn chỉ được xem cấu hình loại công việc.</InlineAlert>}
     <ReadError error={types.error} retry={()=>void types.refetch()}/><ReadError error={assigned.error} retry={()=>void assigned.refetch()}/>
     {!adding&&!removing&&write.error&&<InlineAlert tone="error">{write.error}</InlineAlert>}

@@ -1,8 +1,9 @@
 'use client';
+import {ProjectPageHeader as PageHeading} from '../projects/page-header';
 
 import { useState } from 'react';
 import { Crown, Plus } from 'lucide-react';
-import { Avatar, Btn, EmptyState, InlineAlert, Modal, PageHeading, SearchInput, SelectInput, formatDate, tableClass, tdClass, thClass } from '@/components/project-ui/kit';
+import { Avatar, Btn, EmptyState, InlineAlert, Modal, TabBar, SearchInput, SelectInput, formatDate, tableClass, tdClass, thClass } from '@/components/project-ui/kit';
 import { useSession } from '../session';
 import { useConnectedProject } from '../projects/queries';
 import type { ProjectDto } from '../projects/model';
@@ -63,10 +64,7 @@ function MemberScreen({ actor, project, canAdd, canRemove, readFailed, reloadPro
           </Btn>
         )}
       />
-      {canAdd && <div className="flex gap-2" aria-label="Quản lý thành viên">
-        <Btn aria-pressed={!invitations} onClick={() => setInvitations(false)}>Thành viên</Btn>
-        <Btn aria-pressed={invitations} onClick={() => setInvitations(true)}>Lời mời</Btn>
-      </div>}
+      {canAdd && <TabBar label="Quản lý thành viên" tabs={[{value:'members',label:'Thành viên'},{value:'invitations',label:'Lời mời'}]} value={invitations?'invitations':'members'} onChange={value=>setInvitations(value==='invitations')}/>}
       {(canAdd || readFailed) && <ProjectInvitations actor={actor} projectId={projectId} roles={roles.data ?? []}
         hasManager={managerId !== undefined} canWrite={canAdd} visible={invitations && canAdd}
         create={adding} close={() => setAdding(false)} reloadProject={reloadProject} />}

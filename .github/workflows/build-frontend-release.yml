@@ -1,0 +1,31 @@
+name: Build Scrum frontend release
+on:
+  push:
+    branches: [feat/backlog-ui-review]
+permissions:
+  contents: read
+concurrency:
+  group: frontend-release-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build frontend image
+        shell: bash
+        run: |
+          set -euo pipefail
+          release="fe-${GITHUB_SHA:0:12}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          docker build -t "scrum-frontend:$release" .
+          mkdir release
+          printf 'FRONTEND_SHA=%s\nRELEASE=%s\n' "$GITHUB_SHA" "$release" > release/release.txt
+          docker save "scrum-frontend:$release" | gzip -1 > release/scrum-images.tar.gz
+          sha256sum release/scrum-images.tar.gz > release/SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scrum-frontend-release
+          path: release/
+          retention-days: 3
+          compression-level: 0

@@ -70,6 +70,7 @@ export function BacklogView({
   onManageSprint,
   renderAssigneeFilter,
   moveScope,
+  header,
 }: {
   data: PlanningData;
   actions: PlanningActions;
@@ -82,6 +83,7 @@ export function BacklogView({
   onManageSprint?: (sprintId: number, operation: 'edit' | 'delete') => void;
   renderAssigneeFilter?: (value:string,onChange:(value:string)=>void) => ReactNode;
   moveScope?:string;
+  header?:ReactNode;
 }) {
   const [search, setSearch] = useState('');
   const [person, setPerson] = useState('');
@@ -197,7 +199,7 @@ export function BacklogView({
       {localError&&<InlineAlert tone="error">{localError}</InlineAlert>}
       {moveUncertain&&!move&&<InlineAlert tone="warning">Chưa xác nhận được kết quả chuyển công việc. <button type="button" className="underline" onClick={()=>window.location.reload()}>Tải lại backlog</button></InlineAlert>}
       {/* Tiêu đề và hành động chính theo bố cục Jira; tạo sprint nằm sau nhóm backlog để không lặp CTA. */}
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+      {header ?? <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-[24px] font-medium leading-8 text-[#172b4d]">Backlog</h1>
         <div className="flex items-center gap-2">
           <Button
@@ -209,7 +211,7 @@ export function BacklogView({
             <Plus /> Tạo công việc
           </Button>
         </div>
-      </div>
+      </div>}
       <div className="mb-6 flex flex-wrap items-center gap-2">
         <div className="relative w-full sm:w-[220px]">
           <Search size={15} className="absolute left-3 top-2.5 text-[#758195]" />

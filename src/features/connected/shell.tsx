@@ -36,8 +36,8 @@ export function ConnectedShell({ children }: { children: ReactNode }) {
   if (session.isError) return <div className="mx-auto mt-16 max-w-lg space-y-4 p-6"><InlineAlert tone="error">{session.error.message}</InlineAlert><Btn onClick={() => void session.refetch()}>Thử lại</Btn></div>;
   if (!session.data) return null;
   const user = session.data.user;
-  return <div className="min-h-screen bg-white text-[#172b4d]" style={FONT}>
-    <header className="flex h-14 items-center justify-between border-b border-[#dfe1e6] px-4 sm:px-6">
+  return <div className="connected-shell min-h-screen" style={FONT}>
+    <header className="bg-white flex h-14 items-center justify-between border-b border-[#dfe1e6] px-4 sm:px-6">
       <Link href="/app/projects" className="flex items-center gap-2 text-lg font-semibold"><ClipboardList className="text-[#0052cc]" />Quản lý dự án</Link>
       <div className="flex items-center gap-3">
         <NotificationBell userId={user.userId} />
@@ -46,12 +46,12 @@ export function ConnectedShell({ children }: { children: ReactNode }) {
       </div>
     </header>
     <div className="flex min-h-[calc(100vh-56px)] flex-col sm:flex-row">
-      <nav aria-label="Điều hướng chính" className="flex shrink-0 flex-wrap gap-1 border-b border-[#dfe1e6] bg-[#fafbfc] p-3 sm:w-60 sm:flex-col sm:flex-nowrap sm:border-b-0 sm:border-r">
+      <nav aria-label="Điều hướng chính" className="app-sidebar flex shrink-0 flex-wrap gap-1 border-b border-[#dfe1e6] bg-[#fafbfc] p-3 sm:w-60 sm:flex-col sm:flex-nowrap sm:border-b-0 sm:border-r">
         {[{ href: '/app/projects', label: 'Dự án', Icon: FolderKanban }, { href: '/app/account', label: 'Tài khoản', Icon: UserRound }].map(({ href, label, Icon }) => <Link key={href} href={href} aria-current={path === href ? 'page' : undefined} className={`flex items-center gap-2 rounded-[3px] px-3 py-2 text-sm ${path === href ? 'bg-[#e9f2ff] font-medium text-[#0052cc]' : 'hover:bg-[#ebecf0]'}`}><Icon size={18} />{label}</Link>)}
         {session.data.systemAdmin && <Link href="/app/admin/issue-types" className="flex items-center gap-2 rounded-[3px] px-3 py-2 text-sm hover:bg-[#ebecf0]"><Settings2 size={18}/>Cấu hình hệ thống</Link>}
         {selectedProjectId !== null && <ProjectNavigation id={selectedProjectId} />}
       </nav>
-      <main className="min-w-0 flex-1 p-5 sm:p-8">{children}</main>
+      <main id="main-content" className="min-w-0 flex-1 p-5 sm:p-8">{children}</main>
     </div>
   </div>;
 }

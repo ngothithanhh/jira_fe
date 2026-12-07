@@ -1,9 +1,10 @@
 'use client';
+import {ProjectPageHeader as PageHeading} from '../projects/page-header';
 
 import { useRouter, useSearchParams } from 'next/navigation';
 import type { ReactNode } from 'react';
 import type { UseQueryResult } from '@tanstack/react-query';
-import { Btn, EmptyState, InlineAlert, PageHeading, SelectInput, TabBar } from '@/components/project-ui/kit';
+import { Btn, EmptyState, InlineAlert, SelectInput, TabBar } from '@/components/project-ui/kit';
 import { ConnectedError } from '../client';
 import { useSession } from '../session';
 import { useConnectedProject } from '../projects/queries';
@@ -60,7 +61,7 @@ function Reports({ userId, requestedProjectId }: { userId: number; requestedProj
   const router=useRouter(),params=useSearchParams(),rawTab=params.get('tab');
   const tab:Tab=rawTab==='velocity'||rawTab==='burndown'?rawTab:'summary';
   const projectId=readId(requestedProjectId),project=useConnectedProject(projectId);
-  return <section className="mx-auto max-w-6xl space-y-4">
+  return <section className="w-full min-w-0 space-y-4">
     <PageHeading title="Báo cáo Scrum" breadcrumbs={[{label:'Dự án',href:'/app/projects'},{label:'Báo cáo Scrum'}]}/>
     <div className="max-w-sm space-y-1"><label htmlFor="report-project" className="text-sm font-medium">Dự án</label>
       <ConnectedEntityPicker id="report-project" kind="projects" label="Dự án" value={String(projectId??'')} onValueChange={id=>router.push('/app/projects/'+id+'/reports?tab='+tab)}/>

@@ -121,9 +121,10 @@ export function Field({
   );
 }
 
-export function PageHeading({ title, description, actions, breadcrumbs }: { title: string; description?: ReactNode; actions?: ReactNode; breadcrumbs?: { label: string; href?: string }[] }) {
+export function PageHeading({ title, description, actions, breadcrumbs, level = 1 }: { title: string; description?: ReactNode; actions?: ReactNode; breadcrumbs?: { label: string; href?: string }[]; level?: 1 | 2 }) {
+  const Heading = level === 1 ? 'h1' : 'h2';
   return (
-    <div className="mb-5">
+    <div className="page-header mb-5">
       {breadcrumbs && (
         <nav aria-label="Đường dẫn" className="mb-2 flex flex-wrap items-center gap-1 text-[13px] text-[#6b778c]">
           {breadcrumbs.map((b, i) => (
@@ -142,10 +143,10 @@ export function PageHeading({ title, description, actions, breadcrumbs }: { titl
       )}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-[22px] font-medium leading-8 text-[#172b4d]">{title}</h1>
+          <Heading className={level === 1 ? "text-[24px] font-semibold leading-8 text-[#172b4d]" : "text-lg font-semibold leading-7 text-[#172b4d]"}>{title}</Heading>
           {description && <p className="mt-1 text-sm text-[#6b778c]">{description}</p>}
         </div>
-        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+        {actions && <div className="page-header-actions flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
     </div>
   );
@@ -188,8 +189,8 @@ const categoryClass = {
 /** Màu theo category và luôn kèm chữ, không chỉ dựa vào màu. */
 export function StatusLozenge({ name, category, className }: { name: string; category: keyof typeof categoryClass; className?: string }) {
   return (
-    <span title={name} className={cn('inline-block max-w-[160px] truncate rounded-[3px] px-1.5 py-px text-[11px] font-bold uppercase leading-4', categoryClass[category], className)}>
-      {name}
+    <span title={name} className={cn('inline-flex max-w-[240px] items-center gap-1.5 rounded px-2 py-1 text-xs font-semibold leading-4', categoryClass[category], className)}>
+      <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-current"/>{name}
     </span>
   );
 }
@@ -463,7 +464,7 @@ export function Pagination({
 /** Thanh tab dạng nút, dùng phím mũi tên trái/phải để chuyển như tablist. */
 export function TabBar<T extends string>({ tabs, value, onChange, label }: { tabs: { value: T; label: string; disabled?: boolean }[]; value: T; onChange: (v: T) => void; label: string }) {
   return (
-    <div role="tablist" aria-label={label} className="mb-5 flex gap-1 overflow-x-auto border-b-2 border-[#dfe1e6]">
+    <div role="tablist" aria-label={label} className="mb-5 flex min-h-11 gap-3 overflow-x-auto overflow-y-hidden border-b border-[#dcdfe4]">
       {tabs.map((tab, index) => (
         <button
           key={tab.value}
@@ -474,6 +475,7 @@ export function TabBar<T extends string>({ tabs, value, onChange, label }: { tab
           onClick={() => onChange(tab.value)}
           onKeyDown={(e) => {
             if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+            e.preventDefault();
             const enabled = tabs.filter((t) => !t.disabled);
             const current = enabled.findIndex((t) => t.value === tabs[index].value);
             const next = enabled[(current + (e.key === 'ArrowRight' ? 1 : enabled.length - 1)) % enabled.length];
@@ -482,8 +484,8 @@ export function TabBar<T extends string>({ tabs, value, onChange, label }: { tab
           }}
           data-tab={tab.value}
           className={cn(
-            '-mb-[2px] whitespace-nowrap border-b-2 px-2 pb-2 pt-1 text-sm font-medium disabled:opacity-40',
-            value === tab.value ? 'border-[#0052cc] text-[#0052cc]' : 'border-transparent text-[#42526e] hover:border-[#c1c7d0]',
+            'shrink-0 whitespace-nowrap border-b-[3px] px-2 py-2.5 text-sm font-medium focus-visible:outline-offset-[-3px] disabled:opacity-40',
+            value === tab.value ? 'border-[#0052cc] bg-[#e9f2ff] font-semibold text-[#0052cc]' : 'border-transparent text-[#42526e] hover:border-[#c1c7d0]',
           )}
         >
           {tab.label}
@@ -493,9 +495,9 @@ export function TabBar<T extends string>({ tabs, value, onChange, label }: { tab
   );
 }
 
-export const tableClass = 'w-full border-collapse text-left text-[13px] text-[#172b4d]';
-export const thClass = 'whitespace-nowrap border-b-2 border-[#dfe1e6] px-2 py-2 text-xs font-semibold text-[#6b778c]';
-export const tdClass = 'border-b border-[#ebecf0] px-2 py-1.5 align-middle';
+export const tableClass = 'w-full border-collapse text-left text-sm text-[#172b4d]';
+export const thClass = 'whitespace-nowrap border-b-2 border-[#dfe1e6] px-3 py-3 text-xs font-semibold text-[#44546f]';
+export const tdClass = 'border-b border-[#ebecf0] px-3 py-2.5 align-middle';
 
 export function Card({ title, children, action, className }: { title?: string; children: ReactNode; action?: ReactNode; className?: string }) {
   return (
