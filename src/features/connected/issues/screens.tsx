@@ -1,22 +1,18 @@
 'use client';
-import {priorityLabel} from '../display-labels';
-import {PriorityBadge} from '../display-badges';
-import {SelectField} from '@/components/project-ui/select-field';
+import {IssueListScreen as IssuesScreen} from './list-screen';
+import {useSession} from '../session';
 import {ProjectPageHeader as PageHeading} from '../projects/page-header';
-import { useEffect, useState } from 'react';
-import { useParams, useSearchParams } from 'next/navigation';
-import { CornerDownRight, ListChecks, Plus, RefreshCw } from 'lucide-react';
-import { Btn, EmptyState, InlineAlert, Pagination, TextInput, Avatar, StatusLozenge } from '@/components/project-ui/kit';
+import { useState } from 'react';
+import { useParams } from 'next/navigation';
+import { Plus, RefreshCw } from 'lucide-react';
+import { Btn, InlineAlert } from '@/components/project-ui/kit';
 import { BacklogView } from '@/features/backlog/components/backlog-view';
-import { IssueChildrenToggle } from '@/features/backlog/components/issue-children-toggle';
-import { issueHierarchy, orderedPlanning, visibleIssueRows } from '@/features/backlog/model';
+import { orderedPlanning } from '@/features/backlog/model';
 import type { PlanningActions } from '@/features/backlog/types';
 import { projectIdFromRoute } from '../projects/model';
 import { useProjectMutationScope } from '../projects/queries';
 import { completeConnectedMutation } from '../client';
-import { priorities } from './contract';
-import { initialFilters, filtersFromUrl, type Filters, type IssueDto } from './model';
-import { useIssueContext, useIssueReferences, useIssueSearch, useIssueWrite, usePlanning } from './queries';
+import { useIssueContext, useIssueReferences, useIssueWrite, usePlanning } from './queries';
 import { CreateIssue, IssuePanel } from './panel';
 import { SprintDialog, type SprintDialogSelection } from './sprint-dialog';
 import { ConnectedEntityPicker } from '../lookups/picker';
@@ -24,73 +20,10 @@ import { useSprintWrite } from './sprint-write';
 
 /** Route ID lấy từ projects.project_id; key remount form khi đổi project để không giữ draft/mutation của dự án trước. */
 export function ConnectedIssueScreen({ backlog = false }: { backlog?: boolean }) {
-  const params = useParams<{projectId:string}>();
+  const params = useParams<{projectId:string}>(),session=useSession();
   const id = projectIdFromRoute(params.projectId);
   if (id === null) return <InlineAlert tone="error">ID dự án không hợp lệ.</InlineAlert>;
-  return backlog ? <PlanningScreen key={id} projectId={id} /> : <IssuesScreen key={id} projectId={id} />;
-}
-
-/** Danh sách dùng API search; filter thay đổi reset về trang đầu, xóa trang cuối điều chỉnh theo tổng trang BE. */
-function IssuesScreen({projectId}:{projectId:number}) {
-  const { permitted,project } = useIssueContext(projectId);
-  const params=useSearchParams();
-  const [filters,setFilters] = useState<Filters>(()=>filtersFromUrl(params));
-  const [keyword,setKeyword] = useState('');
-  const [create,setCreate] = useState(false);
-  const [expandedIssues, setExpandedIssues] = useState<Set<number>>(new Set());
-  const [selected,setSelected] = useState<number | null>(null);
-  const refs = useIssueReferences(projectId);
-  const issues = useIssueSearch(projectId,filters);
-  const change = (field:keyof Filters,value:string | number) => setFilters((f) => ({...f,[field]:value,page:0}));
-  useEffect(() => { const t = setTimeout(() => setFilters((f) => ({...f,keyword,page:0})),300); return () => clearTimeout(t); },[keyword]);
-  useEffect(() => {
-    if (issues.data && filters.page > 0 && filters.page >= issues.data.totalPages) setFilters((f) => ({...f,page:Math.max(0,issues.data!.totalPages-1)}));
-  },[issues.data,filters.page]);
-  const error = refs.error || issues.error;
-  const hierarchy = issueHierarchy(issues.data?.items ?? [], (issue) => issue.issueId);
-  const filtered = !!(filters.keyword.trim() || filters.statusId || filters.typeId || filters.assignee || filters.priority);
-  const rows = filtered ? hierarchy : visibleIssueRows(hierarchy, expandedIssues, (issue) => issue.issueId);
-  const issueKeys = new Map(issues.data?.items.map((issue) => [issue.issueId, issue.issueKey]));
-  function toggleIssue(id: number) {
-    setExpandedIssues((previous) => {
-      const next = new Set(previous);
-      next.has(id) ? next.delete(id) : next.add(id);
-      return next;
-    });
-  }
-  return <>
-    <PageHeading title="Công việc" description={project.data?.project.projectName} actions={<><Btn onClick={() => { void issues.refetch(); void refs.refetch(); }} disabled={issues.isFetching}><RefreshCw />Tải lại</Btn>{permitted('CREATE_ISSUE') && <Btn variant="primary" onClick={() => setCreate(true)}><Plus />Tạo công việc</Btn>}</>} />
-    <div className="mb-5 grid gap-2 sm:grid-cols-2 xl:grid-cols-6">
-      <TextInput aria-label="Tìm công việc" placeholder="Tìm mã hoặc tên công việc" maxLength={200} value={keyword} onChange={(e) => setKeyword(e.target.value)} />
-      <SelectField aria-label="Lọc trạng thái" value={filters.statusId} onValueChange={nextValue=>change('statusId',nextValue)}><option value="">Mọi trạng thái</option>{refs.data?.statuses.map((s) => <option key={s.statusId} value={s.statusId}>{s.statusName}</option>)}</SelectField>
-      <SelectField aria-label="Lọc loại công việc" value={filters.typeId} onValueChange={nextValue=>change('typeId',nextValue)}><option value="">Mọi loại công việc</option>{refs.data?.types.map((t) => <option key={t.issueTypeId} value={t.issueTypeId}>{t.issueTypeName}</option>)}</SelectField>
-      <ConnectedEntityPicker kind="members" projectId={projectId} label="Lọc người phụ trách" value={filters.assignee} onValueChange={id=>change('assignee',id)}
-        special={[{value:'',label:'Mọi người phụ trách'},{value:'unassigned',label:'Chưa phân công'}]}/>
-      <SelectField aria-label="Lọc ưu tiên" value={filters.priority} onValueChange={nextValue=>change('priority',nextValue)}><option value="">Mọi ưu tiên</option>{priorities.map((p) => <option key={p} value={p}>{priorityLabel(p)}</option>)}</SelectField>
-      <SelectField aria-label="Sắp xếp công việc" value={`${filters.sort}:${filters.direction}`} onValueChange={nextValue=>{ const [sort,direction] = nextValue.split(':'); setFilters((f) => ({...f,sort,direction,page:0})); }}><option value="createdAt:DESC">Mới tạo trước</option><option value="updatedAt:DESC">Mới cập nhật trước</option><option value="issueNumber:ASC">Mã tăng dần</option><option value="summary:ASC">Tên A–Z</option></SelectField>
-    </div>
-    {error ? <InlineAlert tone="error">{error.message}<Btn onClick={() => { void refs.refetch(); void issues.refetch(); }}>Thử lại</Btn></InlineAlert>
-      : issues.isPending || !refs.data ? <p role="status" className="py-10 text-sm text-[#6b778c]">Đang tải công việc…</p>
-      : <>
-        {!issues.data.items.length ? <EmptyState icon={<ListChecks />} title="Không có công việc" description="Thử đổi bộ lọc hoặc tạo công việc đầu tiên cho dự án." />
-          : <div className="overflow-x-auto rounded-[3px] border border-[#dfe1e6]"><table className="w-full min-w-[780px] text-left text-[13px]"><thead className="border-b bg-[#fafbfc] text-xs text-[#6b778c]"><tr>{['Mã','Tên công việc','Loại','Trạng thái','Người phụ trách','Ưu tiên','Điểm'].map((h) => <th key={h} className="px-3 py-3 font-semibold">{h}</th>)}</tr></thead><tbody>{rows.map(({ issue: i, depth, hasChildren }) => <tr key={i.issueId} className="border-b last:border-0 hover:bg-[#f4f5f7]"><td className="whitespace-nowrap px-3 py-3"><button className="text-[#0052cc] hover:underline" onClick={() => setSelected(i.issueId)}>{i.issueKey}</button></td><td className="max-w-[380px] px-3 py-3">
-            <div className="flex items-center gap-2" style={{ marginInlineStart: Math.min(depth, 4) * 16 }}>
-              <span className="grid size-6 shrink-0 place-items-center text-[#6b778c]"
-                title={i.parentIssueId == null ? undefined : issueKeys.has(i.parentIssueId)
-                  ? 'Công việc con của ' + issueKeys.get(i.parentIssueId) : 'Công việc con'}>
-                {hasChildren && !filtered
-                  ? <IssueChildrenToggle issueKey={i.issueKey} expanded={expandedIssues.has(i.issueId)}
-                      toggle={() => toggleIssue(i.issueId)} />
-                  : i.parentIssueId != null && <CornerDownRight size={14} aria-hidden />}
-              </span>
-              <button className="text-left hover:text-[#0052cc]" onClick={() => setSelected(i.issueId)}>{i.summary}</button>
-            </div>
-          </td><td className="px-3 py-3">{i.issueTypeName}</td><td className="px-3 py-3">{refs.data!.statuses.some((s) => s.statusId === i.statusId) ? <StatusLozenge name={i.statusName} category={refs.data!.statuses.find((s) => s.statusId === i.statusId)!.statusCategory} /> : i.statusName}</td><td className="px-3 py-3"><span className="flex items-center gap-2"><Avatar name={i.assigneeName} />{i.assigneeName || 'Chưa phân công'}</span></td><td className="px-3 py-3"><PriorityBadge value={i.priority}/></td><td className="px-3 py-3">{i.storyPoints}</td></tr>)}</tbody></table></div>}
-        <Pagination page={filters.page+1} totalPages={Math.max(1,issues.data.totalPages)} totalItems={issues.data.totalItems} size={filters.size} onPage={(p) => setFilters((f) => ({...f,page:p-1}))} onSize={(s) => change('size',s)} />
-      </>}
-    {create && <CreateIssue projectId={projectId} onClose={() => setCreate(false)} />}
-    {selected !== null && <IssuePanel key={selected} projectId={projectId} issueId={selected} onClose={() => setSelected(null)} />}
-  </>;
+  return backlog ? <PlanningScreen key={id} projectId={id} /> : <IssuesScreen key={session.data?.user.userId+':'+id} projectId={id} />;
 }
 
 /** Adapter BacklogView giữ giao diện hiện có; tất cả hành động nhận ID thật, không cập nhật fixture hay giả thành công. */

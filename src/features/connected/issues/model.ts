@@ -15,13 +15,14 @@ export type IssueDto = {
 export type IssuePage = { items: IssueDto[]; page: number; size: number; totalItems: number; totalPages: number };
 export type SprintDto = { sprintId: number; projectId: number; sprintName: string; goal: string | null;
   state: 'FUTURE' | 'ACTIVE' | 'CLOSED'; startDate: string | null; endDate: string | null };
-export type Filters = { keyword: string; statusId: string; typeId: string; assignee: string; priority: string; page: number; size: number; sort: string; direction: string };
+export type Filters = { keyword: string; statusId: string; typeId: string; assignee: string; priority: string; page: number; size: number; sort: string; direction: string; sprintId?:string };
 export const initialFilters: Filters = { keyword: '', statusId: '', typeId: '', assignee: '', priority: '', page: 0, size: 20, sort: 'createdAt', direction: 'DESC' };
 
 /** FE dùng trang 0 từ API; người chưa phân công không được biến thành assigneeId=0. */
 export function searchQuery(filters: Filters) {
   const q = new URLSearchParams({ page: String(filters.page), size: String(filters.size), sort: filters.sort, direction: filters.direction });
   for (const k of ['keyword','statusId','typeId','priority'] as const) if (filters[k].trim()) q.set(k, filters[k].trim());
+  if(filters.sprintId)q.set('sprintId',filters.sprintId);
   if (filters.assignee === 'unassigned') q.set('unassigned','true');
   else if (filters.assignee) q.set('assigneeId', filters.assignee);
   return q.toString();
