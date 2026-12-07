@@ -38,6 +38,7 @@ function MemberScreen({ actor, project, canAdd, canRemove, readFailed, reloadPro
   const [adding, setAdding] = useState(false);
   const [invitations, setInvitations] = useState(false);
   const [removing, setRemoving] = useState<Member | null>(null);
+  const [editing,setEditing]=useState<{member:Member;roleId:number}|null>(null);
   const all = members.data ?? [];
   const normalized = search.trim().toLocaleLowerCase('vi');
   const visible = all.filter((member) => (!roleFilter || member.roleId === roleFilter)
@@ -51,6 +52,7 @@ function MemberScreen({ actor, project, canAdd, canRemove, readFailed, reloadPro
   function closeDialogs() {
     setAdding(false);
     setRemoving(null);
+    setEditing(null);
     write.clearError();
   }
 
@@ -73,7 +75,7 @@ function MemberScreen({ actor, project, canAdd, canRemove, readFailed, reloadPro
       {(!invitations || !canAdd) && <>
       {project.leader && (
         <p className="flex items-center gap-2 text-sm">
-          <Crown size={16} aria-hidden /> Trưởng dự án <strong>{project.leader.userName}</strong>
+          Trưởng dự án <strong>{project.leader.userName}</strong>
         </p>
       )}
       {!canAdd && !canRemove && <InlineAlert tone="info">Bạn chỉ có quyền xem danh sách thành viên.</InlineAlert>}
@@ -117,19 +119,12 @@ function MemberScreen({ actor, project, canAdd, canRemove, readFailed, reloadPro
                     </td>
                     <td className={tdClass}>{member.email}</td>
                     <td className={tdClass}>
-                      {canAdd && roles.isSuccess ? (
-                        <SelectField aria-label={'Vai trò của ' + displayName(member)} value={member.roleId} disabled={write.busy||write.uncertain||readFailed||members.isError}
-                          className="h-8 w-auto"
-                          onValueChange={nextValue=>void write.submit({ kind: 'role', userId: member.userId, roleId: Number(nextValue) }, () => {})}>
-                          {!roles.data.some((role) => role.role === member.roleId) && <option value={member.roleId} disabled>{roleLabel(member.role)}</option>}
-                          {roles.data.map((role) => <option key={role.role} value={role.role}
-                            disabled={role.roleName.toUpperCase() === manager && managerId !== undefined && managerId !== member.userId}>{roleLabel(role.roleName)}</option>)}
-                        </SelectField>
-                      ) : roleLabel(member.role)}
+                      {/* Chỉ mở bản nháp khi người dùng chọn Sửa; thay option không tự gửi API. */}
+                      <span className="inline-flex items-center gap-2"><span className="rounded bg-[#e9f2ff] px-2 py-1 text-xs font-semibold text-[#0747a6]">{roleLabel(member.role)}</span>{canAdd&&roles.isSuccess&&<Btn variant="subtle" aria-label={'Sửa vai trò của '+displayName(member)} disabled={write.busy||write.uncertain||readFailed||members.isError} onClick={()=>{write.clearError();setEditing({member,roleId:member.roleId});}}>Sửa</Btn>}</span>
                     </td>
-                    <td className={tdClass}><time dateTime={member.assignedAt ?? undefined}>{formatDate(member.assignedAt, true)}</time></td>
+                    <td className={tdClass}><time dateTime={member.assignedAt ?? undefined}>{formatDate(member.assignedAt)}</time></td>
                     {canRemove && <td className={tdClass}>
-                      <Btn variant="subtle" disabled={write.busy || write.uncertain || readFailed || members.isError || leadId === member.userId} aria-label={'Gỡ ' + displayName(member)}
+                      <Btn variant="subtle" className="text-[#c9372c] hover:bg-[#ffebe6]" title={leadId===member.userId?'Không thể gỡ trưởng dự án':undefined} disabled={write.busy || write.uncertain || readFailed || members.isError || leadId === member.userId} aria-label={'Gỡ ' + displayName(member)}
                         onClick={() => { write.clearError(); setRemoving(member); }}>Gỡ</Btn>
                     </td>}
                   </tr>
@@ -142,7 +137,17 @@ function MemberScreen({ actor, project, canAdd, canRemove, readFailed, reloadPro
       </>}
       {write.busy && <p role="status">Đang cập nhật thành viên…</p>}
       {write.uncertain&&<InlineAlert tone="warning">Kết quả đã lưu nhưng chưa đồng bộ. <Btn onClick={()=>window.location.reload()}>Tải lại trang</Btn></InlineAlert>}
-      {write.error && !adding && !removing && <InlineAlert tone="error">{write.error}</InlineAlert>}
+      {write.error && !adding && !removing && !editing && <InlineAlert tone="error">{write.error}</InlineAlert>}
+      {canRemove&&leadId&&<p className="text-xs text-[#44546f]">Không thể gỡ trưởng dự án khỏi dự án đang phụ trách.</p>}
+      {editing&&<Modal open title={'Đổi vai trò của '+displayName(editing.member)} onOpenChange={open=>{if(!open&&!write.busy)closeDialogs();}} footer={<><Btn disabled={write.busy} onClick={closeDialogs}>Hủy</Btn><Btn variant="primary" disabled={!canAdd||write.busy||write.uncertain||readFailed||members.isError||roles.isError||!roles.data?.some(r=>r.role===editing.roleId)||editing.roleId===editing.member.roleId||all.find(m=>m.userId===editing.member.userId)?.roleId!==editing.member.roleId} onClick={()=>void write.submit({kind:'role',userId:editing.member.userId,roleId:editing.roleId,expectedRoleId:editing.member.roleId},closeDialogs)}>Lưu vai trò</Btn></>}>
+        <p className="mb-3 text-sm">Vai trò chỉ áp dụng trong dự án này.</p>
+        <SelectField aria-label="Vai trò mới" value={editing.roleId} disabled={write.busy||write.uncertain||!canAdd} onValueChange={value=>setEditing({...editing,roleId:Number(value)})}>
+          {!roles.data?.some(r=>r.role===editing.member.roleId)&&<option value={editing.member.roleId} disabled>{roleLabel(editing.member.role)}</option>}
+          {roles.data?.map(r=><option key={r.role} value={r.role} disabled={r.roleName.toUpperCase()===manager&&managerId!==undefined&&managerId!==editing.member.userId}>{roleLabel(r.roleName)}</option>)}
+        </SelectField>
+        {all.find(m=>m.userId===editing.member.userId)?.roleId!==editing.member.roleId&&<InlineAlert tone="error">Thành viên hoặc vai trò đã thay đổi. Đóng và tải lại danh sách.</InlineAlert>}
+        {write.error&&<InlineAlert tone="error">{write.error}</InlineAlert>}{(!canAdd||readFailed||members.isError||roles.isError)&&<InlineAlert tone="error">Chưa xác nhận được quyền hoặc dữ liệu mới nhất. Vui lòng tải lại.</InlineAlert>}
+      </Modal>}
       {removing && (canRemove || readFailed) && (
         <Modal open title={'Gỡ ' + displayName(removing) + ' khỏi dự án?'}
           onOpenChange={(open) => { if (!open && !write.busy) closeDialogs(); }}

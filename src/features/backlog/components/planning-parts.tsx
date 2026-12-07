@@ -48,11 +48,11 @@ export function Person({ name, small = false }: { name: string | null; small?: b
 /** Badge chỉ hiển thị trạng thái backend; đợt này không tự suy ra cạnh workflow để đổi trạng thái. */
 export function Status({ issue }: { issue: PlanningIssue }) {
   const completed = done(issue);
-  const active = /progress|thực hiện|doing/i.test(issue.status);
+  const active = issue.statusCategory?issue.statusCategory==='IN_PROGRESS':/progress|thực hiện|doing/i.test(issue.status);
   return (
     <span
       className={cn(
-        'max-w-[150px] truncate rounded-[3px] px-1.5 py-0.5 text-[10px] font-semibold uppercase',
+        'max-w-[150px] truncate rounded-[3px] px-1.5 py-0.5 text-xs font-semibold',
         completed
           ? 'bg-[#e3fcef] text-[#006644]'
           : active

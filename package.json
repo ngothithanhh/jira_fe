@@ -31,7 +31,8 @@
     "test:audit-ui:browser": "node tests/connected-audit-ui.browser.cjs",
     "test:ui-refresh": "node --experimental-strip-types --test tests/ui-refresh.test.mjs",
     "test:reports-ui:browser": "node tests/connected-reports-ui.browser.cjs",
-    "test:issues-ui:browser": "node tests/connected-issues-ui.browser.cjs"
+    "test:issues-ui:browser": "node tests/connected-issues-ui.browser.cjs",
+    "test:polish:browser": "node tests/connected-polish.browser.cjs"
   },
   "author": {
     "name": "Sanidhya Kumar Verma",

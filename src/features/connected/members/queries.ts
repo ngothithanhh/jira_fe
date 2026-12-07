@@ -17,7 +17,7 @@ export type Member = {
 export type Candidate = Pick<Member, 'userId' | 'userName' | 'fullName'>;
 export type ProjectRole = { role: number; roleName: string };
 type MemberChange =
-  | { kind: 'role'; userId: number; roleId: number }
+  | { kind: 'role'; userId: number; roleId: number; expectedRoleId?:number }
   | { kind: 'remove'; userId: number };
 
 const memberPath = (projectId: number) => 'projects/' + projectId + '/members';
@@ -99,6 +99,13 @@ export function useMemberWrite(actorId: number, projectId: number) {
       const { path, init } = memberMutation(projectId, change);
       // Kiểm quyền cache hiện tại ngay trước dispatch sau khóa/auth; lỗi gate không cho form cũ tiếp tục ghi.
       const canDispatch=()=>{
+        // Draft được mở từ role cũ; refetch có thể đổi thành viên trong lúc chờ khóa phiên.
+        // Chặn cả lượt đã xếp hàng nếu cache mới biết role khác; expectedRoleId không được gửi sang BE.
+        if(change.kind==='role'&&change.expectedRoleId!==undefined){
+          const membersKey=[...memberKey(actorId,projectId),'list'];
+          const latest=queryClient.getQueryData<Member[]>(membersKey)?.find(member=>member.userId===change.userId);
+          if(queryClient.getQueryState(membersKey)?.status==='error'||latest?.roleId!==change.expectedRoleId)return false;
+        }
         const key=projectKeys.detail(actorId,projectId);
         const state=queryClient.getQueryState(key);
         const data=queryClient.getQueryData<{context:{systemAdmin:boolean;projectPermissions:string[]}}>(key);

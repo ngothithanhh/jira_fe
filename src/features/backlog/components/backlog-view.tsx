@@ -19,9 +19,11 @@ import {
   SquareCheck,
   X,
 } from 'lucide-react';
+import {priorityLabel} from '../../connected/display-labels';
 import {ConnectedError} from '../../connected/client';
 import {InlineAlert} from '@/components/project-ui/kit';
 import {sprintMoveDraft,sprintMoveAvailable,isSprintMoveUncertain,markSprintMoveUncertain,type SprintMoveDraft} from '../sprint-move';
+import {SelectField} from '@/components/project-ui/select-field';
 import { LocalEntityPicker } from '@/components/project-ui/entity-picker';
 import { Button } from '@/components/ui/button';
 import {
@@ -232,16 +234,6 @@ export function BacklogView({
             </button>
           )}
         </div>
-        <div className="ml-2 flex -space-x-2" aria-label="Thành viên được phân công">
-          {people.slice(0, 4).map((name) => (
-            <Person key={name} name={name} />
-          ))}
-          {people.length > 4 && (
-            <span className="grid size-8 place-items-center rounded-full border-2 border-white bg-slate-100 text-[10px]">
-              +{people.length - 4}
-            </span>
-          )}
-        </div>
         {renderAssigneeFilter?renderAssigneeFilter(person,setPerson):<LocalEntityPicker label="Lọc người phụ trách" value={person} onValueChange={setPerson} className="w-full sm:w-64"
           options={[{value:'',label:'Người phụ trách'},{value:'__none',label:'Chưa phân công'},...people.map(name=>({value:name,label:name}))]}/>}
 
@@ -279,6 +271,9 @@ export function BacklogView({
       {filtered && (
         <p className="mb-3 text-[11px] text-slate-500">Bỏ bộ lọc để kéo và sắp xếp toàn bộ backlog.</p>
       )}
+      {/* Đổi độ mở cây chỉ ảnh hưởng hiển thị; không đổi rank, sprint hoặc dữ liệu công việc. */}
+      <div className="mb-3 flex flex-wrap gap-2"><Button size="xs" className={secondaryAction} onClick={()=>{setCollapsed(new Set());setExpandedIssues(new Set(allIssues.map(i=>i.id)));}}>Mở rộng tất cả</Button><Button size="xs" className={secondaryAction} onClick={()=>setExpandedIssues(new Set())}>Thu gọn công việc con</Button></div>
+      {data.sprints.some(s=>s.state==='ACTIVE')&&<p className="mb-3 text-xs text-[#44546f]">Hoàn tất {data.sprints.find(s=>s.state==='ACTIVE')!.name} trước khi bắt đầu sprint khác.</p>}
       <DragDropContext onDragEnd={dragEnd}>
         <div className="space-y-6">
           {groups.map((group) => {
@@ -300,11 +295,11 @@ export function BacklogView({
                     <span className="text-[14px] font-semibold">{group.name}</span>
                   </button>
                   <span className="px-1 text-[12px] text-[#6b778c]">
-                    {filtered ? `${shown.length}/${group.issues.length}` : group.issues.length} công việc
+                    Đang hiện {closed?0:shown.length}/{group.issues.length} công việc
                   </span>
                   {sprint?.state === 'ACTIVE' && (
-                    <span className="rounded-[3px] bg-[#dfe1e6] px-1.5 py-0.5 text-[10px] font-semibold text-[#42526e]">
-                      ĐANG DIỄN RA
+                    <span className="rounded bg-[#e9f2ff] px-2 py-1 text-xs font-semibold text-[#0747a6]">
+                      Đang diễn ra
                     </span>
                   )}
                   {sprint?.startDate && (
@@ -318,14 +313,14 @@ export function BacklogView({
                       title="Tổng story points"
                       className="min-w-6 rounded-full bg-[#dfe1e6] px-1.5 py-0.5 text-center text-[11px] font-medium text-[#42526e]"
                     >
-                      {points(group.issues)}
+                      {points(group.issues)} điểm
                     </span>
                     {sprint && onManageSprint && permissions.sprint && (
                       <>
                         <Button variant="secondary" className={secondaryAction} size="xs" disabled={busy || writeDisabled}
                           onClick={() => onManageSprint(sprint.id, 'edit')}>Sửa sprint</Button>
                         {sprint.state === 'FUTURE' && (
-                          <Button variant="secondary" className={secondaryAction} size="xs" disabled={busy || writeDisabled}
+                          <Button variant="secondary" className={cn(secondaryAction,'text-[#c9372c] hover:bg-[#ffebe6]')} size="xs" disabled={busy || writeDisabled}
                             onClick={() => onManageSprint(sprint.id, 'delete')}>Xóa sprint</Button>
                         )}
                       </>
@@ -350,9 +345,7 @@ export function BacklogView({
                           busy || !permissions.sprint || !group.issues.length || data.sprints.some((item) => item.state === 'ACTIVE')
                         }
                         title={
-                          data.sprints.some((item) => item.state === 'ACTIVE')
-                            ? 'Hoàn tất sprint đang diễn ra trước khi bắt đầu sprint mới'
-                            : undefined
+                          busy?'Đang xử lý thao tác':!permissions.sprint?'Bạn không có quyền quản lý sprint':!group.issues.length?'Thêm công việc trước khi bắt đầu sprint':data.sprints.some(item=>item.state==='ACTIVE')?'Cần hoàn tất '+data.sprints.find(item=>item.state==='ACTIVE')!.name+' trước':undefined
                         }
                         onClick={() => execute(() => actions.startSprint(sprint.id))}
                       >
@@ -405,10 +398,10 @@ export function BacklogView({
                                     {...drag.dragHandleProps}
                                     aria-label={`Sắp xếp ${issue.key}`}
                                     className={cn(
-                                      'shrink-0 p-0.5 text-[#9aa4b2]',
+                                      'shrink-0 p-0.5 text-[#626f86]',
                                       filtered || busy
                                         ? 'invisible'
-                                        : 'opacity-30 group-hover:opacity-100 focus:opacity-100',
+                                        : 'opacity-60 group-hover:opacity-100 focus:opacity-100',
                                     )}
                                   >
                                     <GripVertical size={14} />
@@ -442,12 +435,13 @@ export function BacklogView({
                                     >
                                       {issue.title}
                                     </span>
+                                    {issue.parentIssueId!=null&&!group.issues.some(parent=>parent.id===issue.parentIssueId)&&<span className="block text-xs text-[#44546f] sm:ml-1">Cha: {issueKeys.get(issue.parentIssueId)||'công việc ngoài nhóm đang tải'} (ở nhóm khác)</span>}
                                   </button>
                                   <span className="hidden shrink-0 sm:block">
                                     <Status issue={issue} />
                                   </span>
                                   <span
-                                    title={`Ưu tiên: ${issue.priority}`}
+                                    title={`Ưu tiên: ${priorityLabel(issue.priority)}`}
                                     className={cn(
                                       'hidden shrink-0 sm:block',
                                       /high/i.test(issue.priority)
@@ -465,8 +459,8 @@ export function BacklogView({
                                       <Equal size={15} />
                                     )}
                                   </span>
-                                  <span className="grid min-w-5 place-items-center rounded-full bg-[#dfe1e6] px-1 py-0.5 text-[10px] font-medium text-[#42526e]">
-                                    {issue.points || '—'}
+                                  <span className="grid min-w-5 shrink-0 place-items-center rounded-full bg-[#dfe1e6] px-2 py-0.5 text-xs font-medium text-[#44546f]">
+                                    {issue.points||0} điểm
                                   </span>
                                   <Person name={issue.assignee} small />
                                   <DropdownMenu onOpenChange={()=>setSprintSearch('')}>
@@ -521,15 +515,13 @@ export function BacklogView({
                       </button>
                     )}
                     {sprint?.state === 'ACTIVE' && group.issues.length > 0 && (
-                      <div className="flex items-center gap-3 px-4 pb-2 text-[#6b778c]">
-                        <span className="text-[10px] text-[#758195]">
+                      <div className="flex flex-wrap items-center gap-3 px-4 pb-3 text-[#44546f]">
+                        <span className="text-xs text-[#44546f]">
                           {completed}/{group.issues.length} hoàn thành
                         </span>
-                        <div className="h-1 max-w-[160px] flex-1 overflow-hidden rounded-full bg-[#ebedf1]">
-                          <div
-                            style={{ width: `${(completed / group.issues.length) * 100}%` }}
-                            className="h-full rounded-full bg-[#4baf83]"
-                          />
+                        <div role="progressbar" aria-label={'Tiến độ '+group.name} aria-valuenow={Math.round(completed/group.issues.length*100)} aria-valuemin={0} aria-valuemax={100} title={completed+' hoàn thành / '+group.issues.length+' công việc'} className="flex h-2.5 max-w-[240px] flex-1 overflow-hidden rounded-full bg-[#dcdfe4]">
+                          <span className="bg-[#216e4e]" style={{width:completed/group.issues.length*100+'%'}}/>
+                          <span className="bg-[#0052cc]" style={{width:group.issues.filter(i=>i.statusCategory==='IN_PROGRESS').length/group.issues.length*100+'%'}}/>
                         </div>
                       </div>
                     )}
@@ -769,23 +761,23 @@ function PlanningForm({
         <div className="grid grid-cols-2 gap-3">
           <label className="text-xs font-medium text-[#44546f]">
             Loại công việc
-            <select name="typeId" defaultValue={defaultType} required className={`${fieldClass} mt-2`}>
+            <SelectField name="typeId" defaultValue={defaultType} required className={`${fieldClass} mt-2`}>
               {data.issueTypes.map((type) => (
                 <option key={type.id} value={type.id}>
                   {type.name}
                 </option>
               ))}
-            </select>
+            </SelectField>
           </label>
           <label className="text-xs font-medium text-[#44546f]">
             Ưu tiên
-            <select name="priority" defaultValue="MEDIUM" className={`${fieldClass} mt-2`}>
+            <SelectField name="priority" defaultValue="MEDIUM" className={`${fieldClass} mt-2`}>
               <option value="HIGHEST">Cao nhất</option>
               <option value="HIGH">Cao</option>
               <option value="MEDIUM">Trung bình</option>
               <option value="LOW">Thấp</option>
               <option value="LOWEST">Thấp nhất</option>
-            </select>
+            </SelectField>
           </label>
         </div>
       )}
