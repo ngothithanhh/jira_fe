@@ -1,9 +1,11 @@
 'use client';
+import {roleLabel} from '../display-labels';
+import {SelectField} from '@/components/project-ui/select-field';
 import {ProjectPageHeader as PageHeading} from '../projects/page-header';
 
 import { useState } from 'react';
 import { Crown, Plus } from 'lucide-react';
-import { Avatar, Btn, EmptyState, InlineAlert, Modal, TabBar, SearchInput, SelectInput, formatDate, tableClass, tdClass, thClass } from '@/components/project-ui/kit';
+import { Avatar, Btn, EmptyState, InlineAlert, Modal, TabBar, SearchInput, formatDate, tableClass, tdClass, thClass } from '@/components/project-ui/kit';
 import { useSession } from '../session';
 import { useConnectedProject } from '../projects/queries';
 import type { ProjectDto } from '../projects/model';
@@ -86,10 +88,10 @@ function MemberScreen({ actor, project, canAdd, canRemove, readFailed, reloadPro
         <>
           <div className="flex flex-wrap gap-2">
             <SearchInput value={search} onChange={setSearch} placeholder="Tên hoặc email" label="Tìm thành viên" />
-            <SelectInput aria-label="Lọc vai trò" value={roleFilter} onChange={(event) => setRoleFilter(Number(event.target.value))} className="w-auto">
+            <SelectField aria-label="Lọc vai trò" value={roleFilter} onValueChange={nextValue=>setRoleFilter(Number(nextValue))} className="w-auto">
               <option value={0}>Mọi vai trò</option>
-              {[...roleFilters].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-            </SelectInput>
+              {[...roleFilters].map(([id, name]) => <option key={id} value={id}>{roleLabel(name)}</option>)}
+            </SelectField>
           </div>
           {!visible.length ? (
             <EmptyState title={all.length ? 'Không có thành viên khớp' : 'Chưa có thành viên'}
@@ -116,14 +118,14 @@ function MemberScreen({ actor, project, canAdd, canRemove, readFailed, reloadPro
                     <td className={tdClass}>{member.email}</td>
                     <td className={tdClass}>
                       {canAdd && roles.isSuccess ? (
-                        <SelectInput aria-label={'Vai trò của ' + displayName(member)} value={member.roleId} disabled={write.busy||write.uncertain||readFailed||members.isError}
+                        <SelectField aria-label={'Vai trò của ' + displayName(member)} value={member.roleId} disabled={write.busy||write.uncertain||readFailed||members.isError}
                           className="h-8 w-auto"
-                          onChange={(event) => void write.submit({ kind: 'role', userId: member.userId, roleId: Number(event.target.value) }, () => {})}>
-                          {!roles.data.some((role) => role.role === member.roleId) && <option value={member.roleId} disabled>{member.role}</option>}
+                          onValueChange={nextValue=>void write.submit({ kind: 'role', userId: member.userId, roleId: Number(nextValue) }, () => {})}>
+                          {!roles.data.some((role) => role.role === member.roleId) && <option value={member.roleId} disabled>{roleLabel(member.role)}</option>}
                           {roles.data.map((role) => <option key={role.role} value={role.role}
-                            disabled={role.roleName.toUpperCase() === manager && managerId !== undefined && managerId !== member.userId}>{role.roleName}</option>)}
-                        </SelectInput>
-                      ) : member.role}
+                            disabled={role.roleName.toUpperCase() === manager && managerId !== undefined && managerId !== member.userId}>{roleLabel(role.roleName)}</option>)}
+                        </SelectField>
+                      ) : roleLabel(member.role)}
                     </td>
                     <td className={tdClass}><time dateTime={member.assignedAt ?? undefined}>{formatDate(member.assignedAt, true)}</time></td>
                     {canRemove && <td className={tdClass}>

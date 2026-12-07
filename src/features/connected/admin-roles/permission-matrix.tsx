@@ -1,4 +1,5 @@
 'use client';
+import {roleLabel} from '../display-labels';
 import {useRef,useState} from 'react';
 import {Btn,Card,InlineAlert,Modal,tableClass,thClass,tdClass} from '@/components/project-ui/kit';
 import {useRoleMatrix} from './queries';
@@ -66,7 +67,7 @@ export function PermissionMatrix({write,blocked,onEditingChange}:{write:Write;bl
         {legacy.length>0&&<InlineAlert tone="warning"><p>Các quyền cũ không áp dụng cho vai trò dự án: {legacy.map(id=>matrix.data?.permissions.find(p=>p.permissionId===id)?.permissionName||id).join(', ')}.</p>
           <label className="mt-2 flex items-start gap-2"><input type="checkbox" checked={confirmLegacy} disabled={locked} onChange={e=>setConfirmLegacy(e.target.checked)}/>Tôi xác nhận gỡ các quyền cũ này khi lưu.</label></InlineAlert>}
       </div>}
-      {matrix.isPending?<p role="status">Đang tải ma trận quyền…</p>:matrix.data&&<div className="overflow-x-auto"><table className={tableClass} aria-label="Ma trận quyền vai trò"><thead><tr><th className={thClass}>Quyền</th>{matrix.data.roles.map(role=><th key={role.role} className={thClass}><div className="min-w-[155px]">{role.roleName}</div>{role.editablePermissions?<Btn variant="subtle" disabled={locked} aria-label={'Sửa quyền '+role.roleName} onClick={()=>choose(role)}>{draft?.roleId===role.role?'Đang sửa':'Sửa quyền'}</Btn>:<span className="text-xs font-normal">Luôn toàn quyền hệ thống</span>}</th>)}</tr></thead>
+      {matrix.isPending?<p role="status">Đang tải ma trận quyền…</p>:matrix.data&&<div className="overflow-x-auto"><table className={tableClass} aria-label="Ma trận quyền vai trò"><thead><tr><th className={thClass}>Quyền</th>{matrix.data.roles.map(role=><th key={role.role} className={thClass}><div className="min-w-[155px]">{roleLabel(role.roleName)}</div>{role.editablePermissions?<Btn variant="subtle" disabled={locked} aria-label={'Sửa quyền '+role.roleName} onClick={()=>choose(role)}>{draft?.roleId===role.role?'Đang sửa':'Sửa quyền'}</Btn>:<span className="text-xs font-normal">Luôn toàn quyền hệ thống</span>}</th>)}</tr></thead>
         <tbody>{matrix.data.permissions.map(permission=><tr key={permission.permissionId}><td className={tdClass}><code>{permission.permissionName}</code><p className="mt-1 min-w-[220px] text-xs text-[#6b778c]">{permissionLabels[permission.permissionName]||'Mã cũ chưa được hỗ trợ'}</p>{!permission.assignableToProjectRole&&<p className="text-xs text-[#974f0c]">Không cấp qua vai trò dự án</p>}</td>
           {matrix.data.roles.map(role=>{
             const editing=draft?.roleId===role.role;

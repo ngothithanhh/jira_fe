@@ -1,7 +1,10 @@
 'use client';
+import {priorityLabel} from '../display-labels';
+import {PriorityBadge} from '../display-badges';
+import {SelectField} from '@/components/project-ui/select-field';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Btn, Field, InlineAlert, Modal, SelectInput, TextArea, TextInput } from '@/components/project-ui/kit';
+import { Btn, Field, InlineAlert, Modal, TextArea, TextInput } from '@/components/project-ui/kit';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { connectedRequest } from '../client';
 import { priorities } from './contract';
@@ -20,7 +23,7 @@ function IssueFields({ draft, change, disabled, points = false }: { draft: Draft
   return <>
     <Field label="Tên công việc" required>{(p) => <TextInput {...p} required maxLength={255} value={draft.summary} disabled={disabled} onChange={(e) => change({ ...draft, summary: e.target.value })} />}</Field>
     <Field label="Mô tả" hint="Tối đa 255 ký tự theo API hiện tại.">{(p) => <TextArea {...p} rows={4} maxLength={255} value={draft.description} disabled={disabled} onChange={(e) => change({ ...draft, description: e.target.value })} />}</Field>
-    <div className="grid grid-cols-2 gap-3"><Field label="Ưu tiên">{(p) => <SelectInput {...p} value={draft.priority} disabled={disabled} onChange={(e) => change({ ...draft, priority: e.target.value })}>{priorities.map((v) => <option key={v}>{v}</option>)}{!priorities.includes(draft.priority as typeof priorities[number]) && <option>{draft.priority}</option>}</SelectInput>}</Field>
+    <div className="grid grid-cols-2 gap-3"><Field label="Ưu tiên">{(p) => <SelectField {...p} value={draft.priority} disabled={disabled} onValueChange={nextValue=>change({ ...draft, priority: nextValue })}>{priorities.map((v) => <option key={v} value={v}>{priorityLabel(v)}</option>)}{!priorities.includes(draft.priority as typeof priorities[number]) && <option>{draft.priority}</option>}</SelectField>}</Field>
     {points && <Field label="Story points">{(p) => <TextInput {...p} type="number" min={0} max={2147483647} step={1} required value={draft.storyPoints} disabled={disabled} onChange={(e) => change({ ...draft, storyPoints: e.target.value === '' ? NaN : Number(e.target.value) })} />}</Field>}</div>
   </>;
 }
@@ -55,7 +58,7 @@ export function CreateIssue({ projectId, onClose, blocked = false }: { projectId
       {write.error && <InlineAlert tone="error">{write.error}</InlineAlert>}
       {refs.isError && <InlineAlert tone="error">{refs.error.message}<Btn onClick={() => void refs.refetch()}>Thử lại</Btn></InlineAlert>}
       {refs.data && !refs.data.types.length && <InlineAlert tone="warning">Dự án chưa có loại công việc. Hãy cấu hình trước khi tạo.</InlineAlert>}
-      <Field label="Loại công việc" required>{(p) => <SelectInput {...p} required value={typeId} disabled={write.busy || !canCreate} onChange={(e) => setType(e.target.value)}>{refs.data?.types.map((t) => <option key={t.issueTypeId} value={t.issueTypeId}>{t.issueTypeName}</option>)}</SelectInput>}</Field>
+      <Field label="Loại công việc" required>{(p) => <SelectField {...p} required value={typeId} disabled={write.busy || !canCreate} onValueChange={nextValue=>setType(nextValue)}>{refs.data?.types.map((t) => <option key={t.issueTypeId} value={t.issueTypeId}>{t.issueTypeName}</option>)}</SelectField>}</Field>
       <IssueFields draft={draft} change={setDraft} disabled={write.busy || !canCreate} />
       <ParentPicker projectId={projectId} value={parent} onChange={setParent} disabled={write.busy || !canCreate} />
     </form>
@@ -163,12 +166,12 @@ function IssueEditor({ projectId, issue, refs, onClose, reload, onBusy, readFail
       <Field label="Người phụ trách">{p=><ConnectedEntityPicker {...p} kind="members" projectId={projectId} label="Người phụ trách" value={assignee}
         selectedLabel={issue.assigneeName||undefined} onValueChange={setAssignee} disabled={!canEdit||busy} special={[{value:'',label:'Chưa phân công'}]}/>}</Field>
       {canEdit && <div className="space-y-2">
-        <Field label="Chuyển trạng thái">{(p) => <SelectInput {...p} value={target} disabled={busy || transitions.isFetching || transitions.isError}
-          onChange={(e) => setTarget(e.target.value)}>
+        <Field label="Chuyển trạng thái">{(p) => <SelectField {...p} value={target} disabled={busy || transitions.isFetching || transitions.isError}
+          onValueChange={nextValue=>setTarget(nextValue)}>
           <option value="">Giữ trạng thái hiện tại</option>
           {target && !destination && <option value={target} disabled>Trạng thái đã chọn không còn khả dụng</option>}
           {transitions.data?.map((s) => <option key={s.statusId} value={s.statusId}>{s.statusName}</option>)}
-        </SelectInput>}</Field>
+        </SelectField>}</Field>
         {transitions.isError && <InlineAlert tone="error">Không đọc được workflow. <Btn onClick={() => void transitions.refetch()}>Thử lại</Btn></InlineAlert>}
         {transitions.data?.length === 0 && <p className="text-xs text-[#6b778c]">Chưa có bước chuyển tiếp trong workflow.</p>}
       </div>}

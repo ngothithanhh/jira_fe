@@ -1,3 +1,4 @@
+const {selectOptionValue}=require('./select-option.cjs');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const credentials=JSON.parse(fs.readFileSync(process.env.CONNECTED_CREDENTIALS,'utf8'));
@@ -62,7 +63,7 @@ async function setup(){
     const config=page.getByRole('dialog',{name:'Cấu hình board',exact:true});
     for(const [column,status] of [['To Do',env.todo],['In Progress',env.doing],['Done',env.done],['In Progress',env.qa]]){
       const section=config.getByRole('region',{name:'Cấu hình cột '+column,exact:true});
-      await section.getByLabel('Trạng thái cần ánh xạ',{exact:true}).selectOption(String(status.statusId));await section.getByRole('button',{name:'Ánh xạ',exact:true}).click();await section.getByRole('button',{name:'Gỡ ánh xạ '+status.statusId,exact:true}).waitFor();
+      await selectOptionValue(section.getByLabel('Trạng thái cần ánh xạ',{exact:true}),String(status.statusId));await section.getByRole('button',{name:'Ánh xạ',exact:true}).click();await section.getByRole('button',{name:'Gỡ ánh xạ '+status.statusId,exact:true}).waitFor();
     }
     await config.getByLabel(/^Tên cột mới/).fill('Cột tạm');await config.getByRole('button',{name:'Thêm cột',exact:true}).click();
     const temp=config.getByRole('region',{name:'Cấu hình cột Cột tạm',exact:true});await temp.getByRole('button',{name:'Xóa cột',exact:true}).click();await temp.getByRole('button',{name:'Xác nhận xóa cột',exact:true}).click();await temp.waitFor({state:'hidden'});

@@ -1,3 +1,4 @@
+const {selectOptionValue}=require('./select-option.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -86,7 +87,7 @@ const ok=(r)=>{assert.ok(r.status>=200&&r.status<300,JSON.stringify(r));return r
     await page.getByRole('button',{name:'Tạo công việc',exact:true}).click();
     const modal=page.getByRole('dialog');await modal.getByLabel(/^Tên công việc/).fill(tag+' Thanh toán giỏ hàng');
     await modal.getByLabel(/^Mô tả/).fill('Kiểm tra lưu dữ liệu thật từ giao diện.');
-    await modal.getByLabel(/^Ưu tiên/).selectOption('HIGH');
+    await selectOptionValue(modal.getByLabel(/^Ưu tiên/),'HIGH');
     let creates=0;page.on('request',(r)=>{if(r.method()==='POST' && r.url().endsWith('/api/backend/issues')) creates++;});
     await modal.locator('form').evaluate((f)=>{f.requestSubmit();f.requestSubmit();});
     await page.getByRole('dialog').waitFor({state:'hidden'});assert.equal(creates,1);
@@ -103,7 +104,7 @@ const ok=(r)=>{assert.ok(r.status>=200&&r.status<300,JSON.stringify(r));return r
     issue=ok(await request(page,`issues/${issue.issueId}`));assert.equal(issue.storyPoints,8);assert.equal(issue.summary,tag+' Thanh toán đã sửa');
     check('create double submit sends one request; detail metadata persists through API and reload');
     await chooseEntity(page,panel.getByLabel('Người phụ trách',{exact:true}),String(dev.id));
-    await panel.getByLabel('Chuyển trạng thái',{exact:true}).selectOption(String(workflow.progress.statusId));
+    await selectOptionValue(panel.getByLabel('Chuyển trạng thái',{exact:true}),String(workflow.progress.statusId));
     await panel.getByLabel(/^Mô tả/).fill('Lưu cùng người phụ trách và trạng thái');
     const combined=page.waitForResponse((response)=>response.request().method()==='PUT' && response.url().endsWith('/api/backend/issues/'+issue.issueId));
     const assigned=page.waitForResponse(r=>r.request().method()==='PUT'&&r.url().includes(`/issues/${issue.issueId}/assign?`));
@@ -127,7 +128,7 @@ const ok=(r)=>{assert.ok(r.status>=200&&r.status<300,JSON.stringify(r));return r
     page.on('request',watchPartial);
     await panel.getByLabel(/^Mô tả/).fill('Thông tin đã lưu trước lỗi phân công');
     await chooseEntity(page,panel.getByLabel('Người phụ trách',{exact:true}),'');
-    await panel.getByLabel('Chuyển trạng thái',{exact:true}).selectOption(String(workflow.done.statusId));
+    await selectOptionValue(panel.getByLabel('Chuyển trạng thái',{exact:true}),String(workflow.done.statusId));
     await page.route(`**/api/backend/issues/${issue.issueId}/assign`,r=>r.fulfill({status:503,contentType:'application/json',body:'{"message":"Phân công tạm ngắt"}'}));
     await panel.getByRole('button',{name:'Lưu thay đổi',exact:true}).click();
     await panel.getByRole('alert').filter({hasText:'Phân công tạm ngắt'}).waitFor();
@@ -139,7 +140,7 @@ const ok=(r)=>{assert.ok(r.status>=200&&r.status<300,JSON.stringify(r));return r
     assert.equal(await panel.getByLabel('Chuyển trạng thái',{exact:true}).inputValue(),String(workflow.done.statusId));
     await page.unroute(`**/api/backend/issues/${issue.issueId}/assign`);
     // Người dùng bỏ riêng chuyển trạng thái rồi chủ động thử lại phân công; metadata đã lưu không gửi lần nữa.
-    await panel.getByLabel('Chuyển trạng thái',{exact:true}).selectOption('');
+    await selectOptionValue(panel.getByLabel('Chuyển trạng thái',{exact:true}),'');
     const unassigned=page.waitForResponse(r=>r.request().method()==='PUT'&&r.url().endsWith(`/issues/${issue.issueId}/assign`));
     await panel.getByRole('button',{name:'Lưu thay đổi',exact:true}).click();assert.equal((await unassigned).status(),200);
     await assertEventually(async()=>assert.ok(await panel.getByRole('button',{name:'Hủy thay đổi',exact:true}).isDisabled()));
@@ -196,7 +197,7 @@ const ok=(r)=>{assert.ok(r.status>=200&&r.status<300,JSON.stringify(r));return r
     await page.reload();
     // Chờ đúng request keyword sau debounce; tổng12 của danh sách chưa lọc có thể giống tổng fixture và làm click phân trang quá sớm.
     const filteredPage=page.waitForResponse(response=>{const url=new URL(response.url());return url.pathname.endsWith('/issues/search')&&url.searchParams.get('keyword')===tag&&url.searchParams.get('size')==='10';});
-    await page.getByLabel('Tìm công việc',{exact:true}).fill(tag);await page.getByLabel('Số dòng mỗi trang').selectOption('10');await filteredPage;
+    await page.getByLabel('Tìm công việc',{exact:true}).fill(tag);await selectOptionValue(page.getByLabel('Số dòng mỗi trang'),'10');await filteredPage;
     await page.getByText('1–10 / 12 kết quả',{exact:true}).waitFor();
     await page.getByRole('button',{name:'Trang sau',exact:true}).click();await page.getByText('11–12 / 12 kết quả',{exact:true}).waitFor();
     await chooseEntity(page,page.getByRole('combobox',{name:'Lọc người phụ trách',exact:true}),String(dev.id));await page.getByText('1–1 / 1 kết quả',{exact:true}).waitFor();

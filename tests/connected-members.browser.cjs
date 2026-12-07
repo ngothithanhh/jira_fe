@@ -1,3 +1,4 @@
+const {selectOptionValue}=require('./select-option.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
@@ -76,12 +77,12 @@ async function main() {
     const row = membersTable(page).getByRole('row').filter({ hasText: developer.email });
     const assignedAt = await row.locator('time').getAttribute('datetime');
     const role = row.getByLabel(/^Vai trò của /);
-    await role.selectOption(String(roles.scrum));
+    await selectOptionValue(role,String(roles.scrum));
     await eventually(async () => assert.ok(await role.isEnabled()));
     await page.reload();
     assert.equal(await role.inputValue(), String(roles.scrum));
     assert.equal(await row.locator('time').getAttribute('datetime'), assignedAt);
-    await role.selectOption(String(roles.developer));
+    await selectOptionValue(role,String(roles.developer));
     await eventually(async () => assert.ok(await role.isEnabled()));
     await overviewCount(page, 2);
     await page.setViewportSize({ width: 390, height: 844 });

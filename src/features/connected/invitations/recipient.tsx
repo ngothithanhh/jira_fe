@@ -1,4 +1,5 @@
 'use client';
+import {roleLabel} from '../display-labels';
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
@@ -27,7 +28,7 @@ function Inbox({ actor }: { actor: number }) {
       <ul className="divide-y">
         {list.data?.items.map((item) => <li className="py-3" key={item.invitationId}>
           <Link className="font-medium text-[#0052cc] hover:underline" href={invitePath(item.invitationId, false)}>{item.projectName}</Link>
-          <p className="text-sm">{item.projectKey} · {item.roleName} · {stateLabel[item.state]}</p>
+          <p className="text-sm">{item.projectKey} · {roleLabel(item.roleName)} · {stateLabel[item.state]}</p>
         </li>)}
       </ul>
       <div className="flex gap-2">
@@ -112,7 +113,7 @@ function RecipientDetail({ actor, id, fromEmail, revision }: { actor: number; id
     {preview.isError && <Link className="text-[#0052cc]" href={'/app/sign-in?returnTo=' + encodeURIComponent(invitePath(id, fromEmail))}>Đổi tài khoản</Link>}
     {invitation && <div className="space-y-3">
       <h2 className="text-lg font-semibold">{invitation.projectName} ({invitation.projectKey})</h2>
-      <p>Vai trò {invitation.roleName}</p>
+      <p>Vai trò {roleLabel(invitation.roleName)}</p>
       {invitation.inviterName && <p>Người mời {invitation.inviterName}</p>}
       <p role="status">{stateLabel[invitation.state]}</p>
       {invitation.state === 'PENDING' && <time dateTime={invitation.expiresAt}>Hết hạn {new Date(invitation.expiresAt).toLocaleString('vi-VN')}</time>}

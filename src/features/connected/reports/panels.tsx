@@ -41,7 +41,7 @@ export function SummaryPanel({ sprint, data }: { sprint: ReportSprint; data: Sum
       </Card>
       <Card title="Số liệu chốt theo sprint">
         <dl className="grid gap-3 sm:grid-cols-2">
-          <Stat label="Commitment lúc bắt đầu (điểm)" value={data.baselineAvailable ? data.committedPoints : null} count={data.baselineAvailable ? data.committedCount : null} />
+          <Stat label="Cam kết lúc bắt đầu (điểm)" value={data.baselineAvailable ? data.committedPoints : null} count={data.baselineAvailable ? data.committedCount : null} />
           <Stat label="Hoàn thành khi đóng (điểm)" value={data.completedPoints} count={data.completedCount} />
         </dl>
         {!data.baselineAvailable && <p className="mt-3 text-sm text-[#42526e]">Sprint thiếu snapshot lúc bắt đầu.</p>}
@@ -106,13 +106,13 @@ function BurndownChart({ events }: { events: Burndown['points'] }) {
 }
 
 export function BurndownPanel({ data }: { data: Burndown }) {
-  if (data.points.length === 0) return <EmptyState title="Chưa có sự kiện burndown" description="Sprint này chưa có lịch sử điểm để vẽ biểu đồ." />;
+  if (data.points.length === 0) return <EmptyState title="Chưa có lịch sử điểm sprint" description="Sprint này chưa có lịch sử điểm để vẽ biểu đồ." />;
   return (
     <div className="space-y-4">
       {!data.baselineAvailable && (
         <InlineAlert tone="warning">Sprint thiếu snapshot lúc bắt đầu. Lịch sử hiển thị từ lần quan sát đầu tiên.</InlineAlert>
       )}
-      <Card title="Burndown theo sự kiện">
+      <Card title="Công việc còn lại theo thời điểm">
         <p className="mb-3 text-sm text-[#42526e]">
           Bắt đầu ghi nhận {reportTime(data.observedStart)}
           {data.finishedAt && ' · Đóng sprint ' + reportTime(data.finishedAt)}

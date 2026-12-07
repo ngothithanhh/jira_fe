@@ -38,7 +38,9 @@ import { cn } from '@/lib/utils';
  * Chỉ nhận props, không đọc dữ liệu hay gọi API. Màu: chữ #172b4d, phụ #6b778c, primary #0052cc, viền #dfe1e6.
  */
 
-export const FONT = { fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif' };
+export {FONT} from './theme';
+import {FONT} from './theme';
+import {SelectField} from './select-field';
 
 const buttonBase =
   'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-[3px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4c9aff] disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0';
@@ -438,11 +440,11 @@ export function Pagination({
         {onSize && (
           <label className="flex items-center gap-1.5">
             Mỗi trang
-            <select aria-label="Số dòng mỗi trang" value={size} onChange={(e) => onSize(Number(e.target.value))} className="h-8 rounded-[3px] border border-[#dfe1e6] bg-white px-1.5 text-[13px]">
+            <SelectField aria-label="Số dòng mỗi trang" value={size} onValueChange={value => onSize(Number(value))} className="h-8 rounded-[3px] border border-[#dfe1e6] bg-white px-1.5 text-[13px]">
               {sizes.map((s) => (
                 <option key={s}>{s}</option>
               ))}
-            </select>
+            </SelectField>
           </label>
         )}
         <nav aria-label="Phân trang" className="flex items-center gap-1">

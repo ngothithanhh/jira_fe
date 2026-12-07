@@ -1,9 +1,12 @@
 'use client';
+import {priorityLabel} from '../display-labels';
+import {PriorityBadge} from '../display-badges';
+import {SelectField} from '@/components/project-ui/select-field';
 import {ProjectPageHeader as PageHeading} from '../projects/page-header';
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { CornerDownRight, ListChecks, Plus, RefreshCw } from 'lucide-react';
-import { Btn, EmptyState, InlineAlert, Pagination, SelectInput, TextInput, Avatar, StatusLozenge } from '@/components/project-ui/kit';
+import { Btn, EmptyState, InlineAlert, Pagination, TextInput, Avatar, StatusLozenge } from '@/components/project-ui/kit';
 import { BacklogView } from '@/features/backlog/components/backlog-view';
 import { IssueChildrenToggle } from '@/features/backlog/components/issue-children-toggle';
 import { issueHierarchy, orderedPlanning, visibleIssueRows } from '@/features/backlog/model';
@@ -58,12 +61,12 @@ function IssuesScreen({projectId}:{projectId:number}) {
     <PageHeading title="Công việc" description={project.data?.project.projectName} actions={<><Btn onClick={() => { void issues.refetch(); void refs.refetch(); }} disabled={issues.isFetching}><RefreshCw />Tải lại</Btn>{permitted('CREATE_ISSUE') && <Btn variant="primary" onClick={() => setCreate(true)}><Plus />Tạo công việc</Btn>}</>} />
     <div className="mb-5 grid gap-2 sm:grid-cols-2 xl:grid-cols-6">
       <TextInput aria-label="Tìm công việc" placeholder="Tìm mã hoặc tên công việc" maxLength={200} value={keyword} onChange={(e) => setKeyword(e.target.value)} />
-      <SelectInput aria-label="Lọc trạng thái" value={filters.statusId} onChange={(e) => change('statusId',e.target.value)}><option value="">Mọi trạng thái</option>{refs.data?.statuses.map((s) => <option key={s.statusId} value={s.statusId}>{s.statusName}</option>)}</SelectInput>
-      <SelectInput aria-label="Lọc loại công việc" value={filters.typeId} onChange={(e) => change('typeId',e.target.value)}><option value="">Mọi loại công việc</option>{refs.data?.types.map((t) => <option key={t.issueTypeId} value={t.issueTypeId}>{t.issueTypeName}</option>)}</SelectInput>
+      <SelectField aria-label="Lọc trạng thái" value={filters.statusId} onValueChange={nextValue=>change('statusId',nextValue)}><option value="">Mọi trạng thái</option>{refs.data?.statuses.map((s) => <option key={s.statusId} value={s.statusId}>{s.statusName}</option>)}</SelectField>
+      <SelectField aria-label="Lọc loại công việc" value={filters.typeId} onValueChange={nextValue=>change('typeId',nextValue)}><option value="">Mọi loại công việc</option>{refs.data?.types.map((t) => <option key={t.issueTypeId} value={t.issueTypeId}>{t.issueTypeName}</option>)}</SelectField>
       <ConnectedEntityPicker kind="members" projectId={projectId} label="Lọc người phụ trách" value={filters.assignee} onValueChange={id=>change('assignee',id)}
         special={[{value:'',label:'Mọi người phụ trách'},{value:'unassigned',label:'Chưa phân công'}]}/>
-      <SelectInput aria-label="Lọc ưu tiên" value={filters.priority} onChange={(e) => change('priority',e.target.value)}><option value="">Mọi ưu tiên</option>{priorities.map((p) => <option key={p}>{p}</option>)}</SelectInput>
-      <SelectInput aria-label="Sắp xếp công việc" value={`${filters.sort}:${filters.direction}`} onChange={(e) => { const [sort,direction] = e.target.value.split(':'); setFilters((f) => ({...f,sort,direction,page:0})); }}><option value="createdAt:DESC">Mới tạo trước</option><option value="updatedAt:DESC">Mới cập nhật trước</option><option value="issueNumber:ASC">Mã tăng dần</option><option value="summary:ASC">Tên A–Z</option></SelectInput>
+      <SelectField aria-label="Lọc ưu tiên" value={filters.priority} onValueChange={nextValue=>change('priority',nextValue)}><option value="">Mọi ưu tiên</option>{priorities.map((p) => <option key={p} value={p}>{priorityLabel(p)}</option>)}</SelectField>
+      <SelectField aria-label="Sắp xếp công việc" value={`${filters.sort}:${filters.direction}`} onValueChange={nextValue=>{ const [sort,direction] = nextValue.split(':'); setFilters((f) => ({...f,sort,direction,page:0})); }}><option value="createdAt:DESC">Mới tạo trước</option><option value="updatedAt:DESC">Mới cập nhật trước</option><option value="issueNumber:ASC">Mã tăng dần</option><option value="summary:ASC">Tên A–Z</option></SelectField>
     </div>
     {error ? <InlineAlert tone="error">{error.message}<Btn onClick={() => { void refs.refetch(); void issues.refetch(); }}>Thử lại</Btn></InlineAlert>
       : issues.isPending || !refs.data ? <p role="status" className="py-10 text-sm text-[#6b778c]">Đang tải công việc…</p>
@@ -81,7 +84,7 @@ function IssuesScreen({projectId}:{projectId:number}) {
               </span>
               <button className="text-left hover:text-[#0052cc]" onClick={() => setSelected(i.issueId)}>{i.summary}</button>
             </div>
-          </td><td className="px-3 py-3">{i.issueTypeName}</td><td className="px-3 py-3">{refs.data!.statuses.some((s) => s.statusId === i.statusId) ? <StatusLozenge name={i.statusName} category={refs.data!.statuses.find((s) => s.statusId === i.statusId)!.statusCategory} /> : i.statusName}</td><td className="px-3 py-3"><span className="flex items-center gap-2"><Avatar name={i.assigneeName} />{i.assigneeName || 'Chưa phân công'}</span></td><td className="px-3 py-3">{i.priority || '—'}</td><td className="px-3 py-3">{i.storyPoints}</td></tr>)}</tbody></table></div>}
+          </td><td className="px-3 py-3">{i.issueTypeName}</td><td className="px-3 py-3">{refs.data!.statuses.some((s) => s.statusId === i.statusId) ? <StatusLozenge name={i.statusName} category={refs.data!.statuses.find((s) => s.statusId === i.statusId)!.statusCategory} /> : i.statusName}</td><td className="px-3 py-3"><span className="flex items-center gap-2"><Avatar name={i.assigneeName} />{i.assigneeName || 'Chưa phân công'}</span></td><td className="px-3 py-3"><PriorityBadge value={i.priority}/></td><td className="px-3 py-3">{i.storyPoints}</td></tr>)}</tbody></table></div>}
         <Pagination page={filters.page+1} totalPages={Math.max(1,issues.data.totalPages)} totalItems={issues.data.totalItems} size={filters.size} onPage={(p) => setFilters((f) => ({...f,page:p-1}))} onSize={(s) => change('size',s)} />
       </>}
     {create && <CreateIssue projectId={projectId} onClose={() => setCreate(false)} />}

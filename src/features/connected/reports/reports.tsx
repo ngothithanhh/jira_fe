@@ -1,10 +1,11 @@
 'use client';
+import {SelectField} from '@/components/project-ui/select-field';
 import {ProjectPageHeader as PageHeading} from '../projects/page-header';
 
 import { useRouter, useSearchParams } from 'next/navigation';
 import type { ReactNode } from 'react';
 import type { UseQueryResult } from '@tanstack/react-query';
-import { Btn, EmptyState, InlineAlert, SelectInput, TabBar } from '@/components/project-ui/kit';
+import { Btn, EmptyState, InlineAlert, TabBar } from '@/components/project-ui/kit';
 import { ConnectedError } from '../client';
 import { useSession } from '../session';
 import { useConnectedProject } from '../projects/queries';
@@ -18,8 +19,8 @@ type SprintSelection = ProjectSelection & { sprint: ReportSprint };
 
 const tabs: { value: Tab; label: string }[] = [
   { value: 'summary', label: 'Tổng kết sprint' },
-  { value: 'burndown', label: 'Burndown' },
-  { value: 'velocity', label: 'Velocity' },
+  { value: 'burndown', label: 'Công việc còn lại' },
+  { value: 'velocity', label: 'Năng suất sprint' },
 ];
 
 function readId(value: string) {

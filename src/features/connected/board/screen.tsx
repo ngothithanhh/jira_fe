@@ -1,11 +1,13 @@
 'use client';
+import {PriorityBadge} from '../display-badges';
+import {SelectField} from '@/components/project-ui/select-field';
 import {ProjectPageHeader as PageHeading} from '../projects/page-header';
 import {useRef,useState} from 'react';
 import {useParams,usePathname,useRouter,useSearchParams} from 'next/navigation';
 import {useQueryClient} from '@tanstack/react-query';
 import {DragDropContext,Draggable,Droppable,type DropResult} from '@hello-pangea/dnd';
 import {AlertTriangle,ChevronDown,MoreHorizontal,Plus,RefreshCw,Settings2} from 'lucide-react';
-import {Avatar,Btn,EmptyState,Field,InlineAlert,LinkBtn,Modal,PointsBadge,SelectInput,TextInput} from '@/components/project-ui/kit';
+import {Avatar,Btn,EmptyState,Field,InlineAlert,LinkBtn,Modal,PointsBadge,TextInput} from '@/components/project-ui/kit';
 import {DropdownMenu,DropdownMenuContent,DropdownMenuItem,DropdownMenuTrigger} from '@/components/ui/dropdown-menu';
 import {completeConnectedMutation,connectedRequest} from '../client';
 import {projectIdFromRoute} from '../projects/model';
@@ -164,7 +166,7 @@ function SelectedBoard({projectId,boardId,sprintId,catalogFailed}:{projectId:num
   return <>
     <div className="mb-4 flex flex-wrap gap-2"><TextInput className="w-full sm:w-60" aria-label="Tìm trên board" placeholder="Tìm mã hoặc tên công việc" value={filter.keyword} maxLength={200} onChange={(e)=>setFilter({...filter,keyword:e.target.value})}/>
       <ConnectedEntityPicker className="w-full sm:w-64" kind="members" projectId={projectId} label="Lọc người phụ trách trên board" value={filter.assignee} onValueChange={id=>setFilter({...filter,assignee:id})} special={[{value:'',label:'Mọi người phụ trách'},{value:'none',label:'Chưa phân công'}]}/>
-      <SelectInput className="w-auto" aria-label="Lọc loại trên board" value={filter.typeId} onChange={(e)=>setFilter({...filter,typeId:e.target.value})}><option value="">Mọi loại</option>{refs.data?.types.filter((t)=>!isEpicType(t.issueTypeName)).map((t)=><option key={t.issueTypeId} value={t.issueTypeId}>{t.issueTypeName}</option>)}</SelectInput>
+      <SelectField className="w-auto" aria-label="Lọc loại trên board" value={filter.typeId} onValueChange={nextValue=>setFilter({...filter,typeId:nextValue})}><option value="">Mọi loại</option>{refs.data?.types.filter((t)=>!isEpicType(t.issueTypeName)).map((t)=><option key={t.issueTypeId} value={t.issueTypeId}>{t.issueTypeName}</option>)}</SelectField>
       {view.filtered&&<Btn variant="link" onClick={()=>setFilter(emptyFilter)}>Xóa bộ lọc</Btn>}<Btn className="ml-auto" disabled={busy||query.isFetching} onClick={()=>{void query.refetch();void refs.refetch();}}><RefreshCw/>Tải lại board</Btn>
     </div>
     {(query.error||refs.error)&&<InlineAlert tone="error">{query.error?.message||refs.error?.message} Bản đã tải được giữ lại; tải lại thành công trước khi ghi tiếp.</InlineAlert>}
@@ -183,7 +185,7 @@ function SelectedBoard({projectId,boardId,sprintId,catalogFailed}:{projectId:num
                 {editable&&<DropdownMenu><DropdownMenuTrigger asChild><Btn size="icon" variant="subtle" disabled={busy} className="size-6" aria-label={`Thao tác ${card.issue.issueKey}`}><MoreHorizontal/></Btn></DropdownMenuTrigger><DropdownMenuContent><DropdownMenuItem onSelect={()=>setSelected(card.issue.issueId)}>Xem chi tiết</DropdownMenuItem><DropdownMenuItem onSelect={()=>void requestMove(card)}>Chuyển tới…</DropdownMenuItem></DropdownMenuContent></DropdownMenu>}
               </div>
               {view.epics.has(card.issue.issueId) && <div className="mt-2"><EpicBadge epic={view.epics.get(card.issue.issueId)} onOpen={setSelected} /></div>}
-              <div className="mt-3 flex items-center gap-2"><button className="text-xs text-[#6b778c] hover:underline" onClick={()=>setSelected(card.issue.issueId)}>{card.issue.issueKey}</button><span title={card.issue.priority||''} className="ml-auto text-xs text-[#6b778c]">{card.issue.priority}</span><PointsBadge points={card.issue.storyPoints}/><Avatar name={card.issue.assigneeName}/></div>
+              <div className="mt-3 flex items-center gap-2"><button className="text-xs text-[#6b778c] hover:underline" onClick={()=>setSelected(card.issue.issueId)}>{card.issue.issueKey}</button><span className="ml-auto"><PriorityBadge value={card.issue.priority}/></span><PointsBadge points={card.issue.storyPoints}/><Avatar name={card.issue.assigneeName}/></div>
             </article>}</Draggable>)}{drop.placeholder}{!col.shown.length&&<p className="py-6 text-center text-xs text-[#6b778c]">{view.filtered?'Không có card khớp bộ lọc':'Chưa có card trong sprint'}</p>}
           </div>}</Droppable>
         </section>)}

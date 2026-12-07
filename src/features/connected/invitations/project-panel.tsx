@@ -1,7 +1,9 @@
 'use client';
+import {roleLabel} from '../display-labels';
+import {SelectField} from '@/components/project-ui/select-field';
 
 import { useState } from 'react';
-import { Btn, Card, Field, InlineAlert, Modal, SelectInput, TextInput } from '@/components/project-ui/kit';
+import { Btn, Card, Field, InlineAlert, Modal, TextInput } from '@/components/project-ui/kit';
 import type { ProjectRole } from '../members/queries';
 import { deliveryLabel, inviteStates, projectInvites, stateLabel, validInviteEmail, type Invitation, type InvitationPage } from './contract';
 import { useInvitationRead, useInvitationWrite } from './queries';
@@ -31,10 +33,10 @@ export function ProjectInvitations({ actor, projectId, roles, hasManager, canWri
   return <>
     {visible && <Card title="Lời mời">
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <SelectInput aria-label="Lọc trạng thái lời mời" value={filter} onChange={(event) => { setOffset(0); setFilter(event.target.value); }}>
+        <SelectField aria-label="Lọc trạng thái lời mời" value={filter} onValueChange={nextValue=>{ setOffset(0); setFilter(nextValue); }}>
           <option value="">Mọi trạng thái</option>
           {inviteStates.map((state) => <option key={state} value={state}>{stateLabel[state]}</option>)}
-        </SelectInput>
+        </SelectField>
         <Btn onClick={() => void list.refetch()} disabled={list.isFetching}>Tải lại lời mời</Btn>
       </div>
       {write.uncertain && <InlineAlert tone="warning">Chưa xác nhận được kết quả. <Btn onClick={() => window.location.reload()}>Tải lại trang</Btn></InlineAlert>}
@@ -46,7 +48,7 @@ export function ProjectInvitations({ actor, projectId, roles, hasManager, canWri
         {list.data?.items.map((item) => <li key={item.invitationId} className="flex flex-wrap items-center justify-between gap-2 py-3">
           <div className="min-w-0">
             <p className="break-all font-medium">{item.email}</p>
-            <p className="text-sm">{item.roleName} · {stateLabel[item.state]}
+            <p className="text-sm">{roleLabel(item.roleName)} · {stateLabel[item.state]}
               {item.deliveryState !== 'PROVIDER_ACCEPTED' && <> · {deliveryLabel[item.deliveryState ?? ''] ?? 'Chưa có trạng thái gửi'}</>}
             </p>
             {item.deliveryError === 'MAIL_REAUTH' && <p className="text-sm">Dịch vụ gửi thư cần được xác thực lại.</p>}
@@ -75,9 +77,9 @@ export function ProjectInvitations({ actor, projectId, roles, hasManager, canWri
       }}>
         {!canWrite && <InlineAlert tone="warning">Chưa xác nhận được quyền mời. <Btn type="button" onClick={reloadProject}>Tải lại dự án</Btn></InlineAlert>}
         <Field label="Email người nhận" required hint="Nhập đầy đủ địa chỉ email.">{(props) => <TextInput {...props} type="email" maxLength={100} value={email} disabled={blocked} onChange={(event) => setEmail(event.target.value)} />}</Field>
-        <Field label="Vai trò trong dự án" required>{(props) => <SelectInput {...props} value={selectedRole} onChange={(event) => setRoleId(Number(event.target.value))}>
-          {available.map((role) => <option key={role.role} value={role.role}>{role.roleName}</option>)}
-        </SelectInput>}</Field>
+        <Field label="Vai trò trong dự án" required>{(props) => <SelectField {...props} value={selectedRole} onValueChange={nextValue=>setRoleId(Number(nextValue))}>
+          {available.map((role) => <option key={role.role} value={role.role}>{roleLabel(role.roleName)}</option>)}
+        </SelectField>}</Field>
         {write.error && <InlineAlert tone="error">{write.error}</InlineAlert>}
       </form>
     </Modal>}
